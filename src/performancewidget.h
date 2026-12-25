@@ -62,7 +62,7 @@ class PerformanceWidget : public QWidget
         Perf::SidePanel            *m_sidePanel;
         QStackedWidget             *m_stack;
         QSplitter                  *m_splitter { nullptr };
-        QHash<Perf::SidePanelItem *, QWidget *> m_detailByItem;
+        QHash<Perf::SidePanelItem *, QWidget *> m_pageByItem;
         Perf::SidePanelItem        *m_cpuItem { nullptr };
         Perf::SidePanelItem        *m_memoryItem { nullptr };
         Perf::SidePanelItem        *m_swapItem { nullptr };
@@ -82,6 +82,7 @@ class PerformanceWidget : public QWidget
 
         void setupLayout();
         void setupSidePanel();
+        void addDetailPage(Perf::SidePanelItem *item, QWidget *detail);
         void setupDiskPanels();
         void setupNetworkPanels();
         void setupGpuPanels();

@@ -1,3 +1,14 @@
+tux-manager (1.1.0.gpu3) unstable; urgency=medium
+
+  * Make the pages of the Performance tab scrollable, so that the window can shrink
+  * Open matching branches when searching in the process tree
+  * Do not send signals to processes that ended while the dialog was open
+  * Fix the About item of the header menus hiding the first column
+  * Fix the time axis of graphs at refresh intervals other than 1 second
+  * Fix starting files selected with Browse in the Run new task dialog
+
+ -- vlastee <3082373+vlastee@users.noreply.github.com>  Thu, 24 Dec 2026 21:00:00 -0500
+
 tux-manager (1.1.0.gpu2) unstable; urgency=medium
 
   * Add AMD and Intel support to the per-process GPU columns

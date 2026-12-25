@@ -61,8 +61,13 @@ void GraphWidget::SetMax(double maxVal)
 void GraphWidget::Tick(bool requestUpdate)
 {
     ++this->m_historyTick;
-    if (requestUpdate)
-        this->update();
+    if (!requestUpdate)
+        return;
+
+    this->update();
+    // The graph moves below a resting mouse, so keep an open tooltip up to date.
+    if (this->m_hoverSlot >= 0 && this->underMouse() && QToolTip::isVisible())
+        this->updateHoverTooltip();
 }
 
 void GraphWidget::ClearDataSource()
@@ -296,37 +301,43 @@ void GraphWidget::mouseMoveEvent(QMouseEvent *event)
         this->update(oldRect.united(this->hoverLineRect(this->m_hoverSlot)));
     }
 
-    if (this->m_hoverTooltipEnabled && slotChanged)
-    {
-        const int idx1 = sampleIndexForSlot(this->m_data ? this->m_data->Size() : 0, slot, sampleCount);
-        const int idx2 = sampleIndexForSlot(this->m_overlayData ? this->m_overlayData->Size() : 0, slot, sampleCount);
-
-        if (idx1 >= 0 || idx2 >= 0)
-        {
-            QString tip;
-            if (idx1 >= 0)
-                tip += tr("%1: %2").arg(this->m_primaryName, this->formatValue(this->m_data->At(idx1)));
-            if (idx2 >= 0)
-            {
-                if (!tip.isEmpty())
-                    tip += "\n";
-                tip += tr("%1: %2").arg(this->m_secondaryName, this->formatValue(this->m_overlayData->At(idx2)));
-            }
-            const int secAgo = sampleCount - 1 - slot;
-            if (!tip.isEmpty())
-                tip += tr("\n%1 s ago").arg(secAgo);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            QToolTip::showText(event->globalPosition().toPoint(), tip, this);
+    this->m_hoverPos = event->globalPosition().toPoint();
 #else
-            QToolTip::showText(event->globalPos(), tip, this);
+    this->m_hoverPos = event->globalPos();
 #endif
-        } else
-        {
-            QToolTip::hideText();
-        }
-    }
+    if (slotChanged)
+        this->updateHoverTooltip();
 
     QWidget::mouseMoveEvent(event);
+}
+
+void GraphWidget::updateHoverTooltip()
+{
+    if (!this->m_hoverTooltipEnabled || this->m_hoverSlot < 0)
+        return;
+
+    const int sampleCount = qMax(2, this->m_sampleCapacity);
+    const int idx1 = sampleIndexForSlot(this->m_data ? this->m_data->Size() : 0, this->m_hoverSlot, sampleCount);
+    const int idx2 = sampleIndexForSlot(this->m_overlayData ? this->m_overlayData->Size() : 0, this->m_hoverSlot, sampleCount);
+    if (idx1 < 0 && idx2 < 0)
+    {
+        QToolTip::hideText();
+        return;
+    }
+
+    QString tip;
+    if (idx1 >= 0)
+        tip += tr("%1: %2").arg(this->m_primaryName, this->formatValue(this->m_data->At(idx1)));
+    if (idx2 >= 0)
+    {
+        if (!tip.isEmpty())
+            tip += "\n";
+        tip += tr("%1: %2").arg(this->m_secondaryName, this->formatValue(this->m_overlayData->At(idx2)));
+    }
+    const double secAgo = (sampleCount - 1 - this->m_hoverSlot) * this->m_sampleIntervalMs / 1000.0;
+    tip += tr("\n%1 s ago").arg(secAgo);
+    QToolTip::showText(this->m_hoverPos, tip, this);
 }
 
 void GraphWidget::leaveEvent(QEvent *event)

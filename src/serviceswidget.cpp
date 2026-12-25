@@ -324,6 +324,8 @@ void ServicesWidget::onTableContextMenu(const QPoint &pos)
     menu.exec(this->ui->tableView->viewport()->mapToGlobal(pos));
 
     this->m_tableContextMenuOpen = false;
+    if (this->m_active && this->m_refreshPending && !CFG->RefreshPaused)
+        this->startRefresh();
 }
 
 QModelIndex ServicesWidget::sourceIndexFromProxy(const QModelIndex &proxyIndex) const
@@ -371,12 +373,15 @@ void ServicesWidget::showHeaderContextMenu(QHeaderView *header, int columnCount,
         action->setCheckable(true);
         action->setChecked(!header->isSectionHidden(col));
         action->setData(col);
+        // Hiding the last column would leave no header to bring the others back.
+        action->setEnabled(header->isSectionHidden(col) || header->hiddenSectionCount() < header->count() - 1);
     }
 
     UIHelper::AddGlobalContextMenuItems(&menu, this);
 
     const QAction *chosen = menu.exec(header->mapToGlobal(pos));
-    if (!chosen)
+    // Other items, such as About, are not columns.
+    if (!chosen || !chosen->data().isValid())
         return;
 
     const int col = chosen->data().toInt();

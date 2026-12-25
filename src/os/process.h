@@ -90,6 +90,9 @@ namespace OS
             /// Optional totals include processes excluded by LoadOptions.
             static QList<Process> LoadAll(const LoadOptions &options, Counts *totals = nullptr);
 
+            /// False when the process ended, also when its PID was given to another process since.
+            static bool IsRunning(const Identity &identity);
+
             /// Human-readable description of a raw state character.
             static QString GetStateString(char state);
             /// Identity based on PID and StartTime (should be unique) - used by perf optimizations to avoid unnecessary queries

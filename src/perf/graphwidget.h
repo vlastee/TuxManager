@@ -71,6 +71,8 @@ namespace Perf
             void SetGridRows(int rows)    { this->m_gridRows = rows; this->update(); }
             //! Number of fixed time slots across the X axis (controls scrolling).
             void SetSampleCapacity(int samples);
+            //! Time between two samples, used to tell how old a hovered sample is.
+            void SetSampleInterval(int ms) { this->m_sampleIntervalMs = qMax(1, ms); }
 
             //! Show / hide grid
             void SetGridEnabled(bool enabled)
@@ -114,9 +116,11 @@ namespace Perf
             int             m_gridCols  { 5 };
             int             m_gridRows  { 4 };
             bool            m_gridEnabled { true };
-            int             m_sampleCapacity { 60 };  ///< Matches the default history window in seconds.
+            int             m_sampleCapacity { 60 };  ///< Matches the default history window at one sample per second.
+            int             m_sampleIntervalMs { 1000 };
             int             m_historyTick { 0 };      ///< Advances as samples arrive; used for grid phase.
             int             m_hoverSlot { -1 };
+            QPoint          m_hoverPos;               ///< Global position of the last hover event
             bool            m_hoverLineEnabled { true };
             bool            m_hoverTooltipEnabled { true };
             QString         m_primaryName { tr("Value") };
@@ -128,6 +132,7 @@ namespace Perf
             QString         m_percentTooltipAbsoluteUnit;
             int             m_percentTooltipAbsolutePrecision { 2 };
 
+            void updateHoverTooltip();
             QRect hoverLineRect(int slot) const;
             static int sampleIndexForSlot(int size, int slot, int sampleCount);
             QString formatValue(double v) const;

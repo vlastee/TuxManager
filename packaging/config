@@ -5,7 +5,7 @@
 
 # Application metadata
 APP_NAME="tux-manager"
-APP_VERSION="1.1.0.gpu2"
+APP_VERSION="1.1.0.gpu3"
 MAINTAINER="vlastee <3082373+vlastee@users.noreply.github.com>"
 DESCRIPTION="Tux Manager - Linux system monitor inspired by Windows Task Manager"
 APP_HOMEPAGE_URL="https://github.com/vlastee/TuxManager"

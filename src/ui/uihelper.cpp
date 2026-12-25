@@ -219,8 +219,13 @@ void UIHelper::AddRefreshIntervalContextMenu(QMenu *menu, QTimer *timer, bool ti
             CFG->RefreshRateMs = ms;
             Metrics::Get()->SetInterval(ms);
             PerformanceWidget *pw = PerformanceWidget::Get();
-            if (pw && pw->IsActive())
-                pw->onProviderUpdated();
+            if (pw)
+            {
+                // The graphs show a fixed time span, so the number of samples depends on the interval.
+                pw->applyGraphWindowSeconds();
+                if (pw->IsActive())
+                    pw->onProviderUpdated();
+            }
 
             if (timer && timerOwnerActive)
                 timer->start(ms);

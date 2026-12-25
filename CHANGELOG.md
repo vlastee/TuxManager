@@ -1,3 +1,14 @@
+# 1.1.0.gpu3
+  * The window can be made smaller again: every page of the Performance tab now scrolls when it doesn't fit
+  * Processes: searching in the tree view now opens the branches with matches, and restores the tree afterwards
+  * Processes: signals and priority changes are no longer sent to processes that ended while the dialog was open, their PID could already belong to a different process
+  * Processes and Services: choosing About in the menu of the column headers no longer hides the first column
+  * Processes and Services: the last visible column can't be hidden anymore, there was no way to get the columns back
+  * Services: a refresh that was due while a context menu was open is no longer skipped
+  * Performance: graphs now cover the selected time at every refresh interval, not only at 1 second
+  * Performance: the tooltip of a graph now updates while the mouse rests on it
+  * Run new task: files selected with Browse can be started
+
 # 1.1.0.gpu2
   * Processes: GPU % and GPU MEM now also work with AMD (amdgpu) and Intel (i915, xe) GPUs, using the DRM usage statistics of the kernel
     * Only processes of the current user can be read, unless Tux Manager runs as root

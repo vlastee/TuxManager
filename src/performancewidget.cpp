@@ -38,6 +38,7 @@
 #include <QPalette>
 #include <QPainter>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QSplitter>
 #include <QSplitterHandle>
 
@@ -151,9 +152,9 @@ PerformanceWidget::PerformanceWidget(QWidget *parent) : QWidget(parent), ui(new 
     // Expensive process/thread counting is only needed for CPU detail page.
     connect(this->m_sidePanel, &Perf::SidePanel::currentChanged, this, [this](Perf::SidePanelItem *item)
     {
-        QWidget *detail = this->m_detailByItem.value(item, nullptr);
-        if (detail)
-            this->m_stack->setCurrentWidget(detail);
+        QWidget *page = this->m_pageByItem.value(item, nullptr);
+        if (page)
+            this->m_stack->setCurrentWidget(page);
         Metrics::Get()->SetProcessStatsEnabled(item == this->m_cpuItem && CFG->PerfShowCpu);
     });
     connect(this->m_sidePanel, &Perf::SidePanel::itemContextMenuRequested, this, &PerformanceWidget::onSidePanelContextMenu);
@@ -216,8 +217,7 @@ void PerformanceWidget::setupSidePanel()
     this->m_cpuItem->SetGraphColor(scheme->CpuGraphLineColor, scheme->CpuGraphFillColor);
     this->m_cpuItem->SetGraphSource(Metrics::GetCPU()->CpuHistory());
     this->m_sidePanel->AddItem(this->m_cpuItem);
-    this->m_stack->addWidget(this->m_cpuDetail);
-    this->m_detailByItem.insert(this->m_cpuItem, this->m_cpuDetail);
+    this->addDetailPage(this->m_cpuItem, this->m_cpuDetail);
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////
     // Memory item
@@ -226,8 +226,7 @@ void PerformanceWidget::setupSidePanel()
     this->m_memoryItem->SetGraphColor(scheme->MemoryGraphLineColor, scheme->MemoryGraphFillColor);
     this->m_memoryItem->SetGraphSource(Metrics::GetMemory()->MemHistory());
     this->m_sidePanel->AddItem(this->m_memoryItem);
-    this->m_stack->addWidget(this->m_memDetail);
-    this->m_detailByItem.insert(this->m_memoryItem, this->m_memDetail);
+    this->addDetailPage(this->m_memoryItem, this->m_memDetail);
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////
     // Swap item
@@ -236,12 +235,25 @@ void PerformanceWidget::setupSidePanel()
     this->m_swapItem->SetGraphColor(scheme->SwapUsageGraphLineColor, scheme->SwapUsageGraphFillColor);
     this->m_swapItem->SetGraphSource(Metrics::GetSwap()->SwapUsageHistory());
     this->m_sidePanel->AddItem(this->m_swapItem);
-    this->m_stack->addWidget(this->m_swapDetail);
-    this->m_detailByItem.insert(this->m_swapItem, this->m_swapDetail);
+    this->addDetailPage(this->m_swapItem, this->m_swapDetail);
 
     this->setupDiskPanels();
     this->setupNetworkPanels();
     this->setupGpuPanels();
+}
+
+void PerformanceWidget::addDetailPage(Perf::SidePanelItem *item, QWidget *detail)
+{
+    // Every page scrolls on its own, so that a tall one (GPU) doesn't force a minimum size on the whole window.
+    QScrollArea *page = new QScrollArea(this->m_stack);
+    page->setFrameShape(QFrame::NoFrame);
+    page->setWidgetResizable(true);
+    page->setWidget(detail);
+    // setWidget() turns this on, keep the background of the tab instead.
+    detail->setAutoFillBackground(false);
+    page->viewport()->setAutoFillBackground(false);
+    this->m_stack->addWidget(page);
+    this->m_pageByItem.insert(item, page);
 }
 
 void PerformanceWidget::setupDiskPanels()
@@ -261,9 +273,8 @@ void PerformanceWidget::setupDiskPanels()
 
         auto *detail = new Perf::DiskDetailWidget(this);
         detail->SetDisk(i);
-        this->m_stack->addWidget(detail);
         this->m_diskDetails.append(detail);
-        this->m_detailByItem.insert(item, detail);
+        this->addDetailPage(item, detail);
     }
 }
 
@@ -284,9 +295,8 @@ void PerformanceWidget::setupGpuPanels()
 
         auto *detail = new Perf::GpuDetailWidget(this);
         detail->SetGpu(i);
-        this->m_stack->addWidget(detail);
         this->m_gpuDetails.append(detail);
-        this->m_detailByItem.insert(item, detail);
+        this->addDetailPage(item, detail);
     }
 }
 
@@ -307,9 +317,8 @@ void PerformanceWidget::setupNetworkPanels()
 
         auto *detail = new Perf::NetworkDetailWidget(this);
         detail->SetNetwork(i);
-        this->m_stack->addWidget(detail);
         this->m_networkDetails.append(detail);
-        this->m_detailByItem.insert(item, detail);
+        this->addDetailPage(item, detail);
     }
 }
 
@@ -728,7 +737,10 @@ void PerformanceWidget::applyGraphWindowSeconds()
     for (Perf::GraphWidget *g : this->findChildren<Perf::GraphWidget *>())
     {
         if (g)
-            g->SetSampleCapacity(sec);
+        {
+            g->SetSampleCapacity(CFG->GetGraphSampleCount());
+            g->SetSampleInterval(CFG->RefreshRateMs);
+        }
     }
 
     const QString labelText = Misc::SimplifyTime(sec);

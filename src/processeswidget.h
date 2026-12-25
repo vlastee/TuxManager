@@ -88,6 +88,7 @@ class ProcessesWidget : public QWidget
         int                       m_totalTasks { 0 };
         qlonglong                 m_totalThreads { 0 };
         QModelIndex               m_contextMenuTargetIndex;
+        QSet<pid_t>               m_expandedBeforeFilter; ///< Open branches of the tree when a search started
 
         void setupTable();
         void startRefresh();
@@ -114,9 +115,12 @@ class ProcessesWidget : public QWidget
         void setShowOtherUsersProcesses(bool checked);
         void setShowIcons(bool checked);
         void applyIconSetting();
+        void setTreeFilter(const QString &text);
+        bool isTreeFiltered() const;
+        void captureCollapsedTreePids(const QModelIndex &parentProxy, QSet<pid_t> &collapsedPids) const;
         void captureExpandedTreePids(const QModelIndex &parentProxy, QSet<pid_t> &expandedPids) const;
         void restoreExpandedTreePids(const QModelIndex &sourceParent, const QSet<pid_t> &expandedPids);
-        void restoreTreeStateDeferred(const QSet<pid_t> &expandedPids, const QList<pid_t> &treeSelection, pid_t treeCurrentPid, int treeScroll);
+        void restoreTreeStateDeferred(const QSet<pid_t> &expandedPids, const QSet<pid_t> &collapsedPids, const QList<pid_t> &treeSelection, pid_t treeCurrentPid, int treeScroll);
 
         /// Collect PIDs of all currently selected rows.
         QList<pid_t> selectedPids() const;

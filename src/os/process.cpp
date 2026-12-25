@@ -79,6 +79,13 @@ Process::Identity Process::GetIdentity() const
     return { this->PID, this->StartTimeTicks };
 }
 
+bool Process::IsRunning(const Identity &identity)
+{
+    Process current;
+    QByteArray commName;
+    return loadOneStatAndUid(identity.PID, current, commName) && current.GetIdentity() == identity;
+}
+
 bool OS::operator<(const Process::Identity &lhs, const Process::Identity &rhs)
 {
     if (lhs.PID != rhs.PID)

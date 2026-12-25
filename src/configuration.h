@@ -61,6 +61,8 @@ class Configuration : public QObject
 
         //! Intervals (in s) for how long should we retain the data (1 min, 2 min etc.)
         QVector<int> DataWindowAvailableIntervals;
+        //! Number of samples that cover the graph time at the current refresh rate
+        int GetGraphSampleCount() const { return qMax(2, this->PerfGraphWindowSec * 1000 / qMax(1, this->RefreshRateMs)); }
 
         // ======== Processes tab ========
         bool ShowKernelTasks     { true };  ///< Show kernel threads in the process list

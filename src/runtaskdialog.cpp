@@ -184,7 +184,8 @@ bool RunTaskDialog::startDetachedCommand(const QString &command, QString *error)
 
 QString RunTaskDialog::shellQuote(const QString &text)
 {
+    // QProcess::splitCommand() only knows double quotes, a literal one is written as three.
     QString escaped = text;
-    escaped.replace('\'', QStringLiteral("'\"'\"'"));
-    return QStringLiteral("'%1'").arg(escaped);
+    escaped.replace('"', QStringLiteral("\"\"\""));
+    return '"' + escaped + '"';
 }

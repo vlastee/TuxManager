@@ -66,7 +66,7 @@ ProcessesWidget::ProcessesWidget(OS::ProcessRefreshService *processRefreshServic
     connect(this->ui->searchEdit, &QLineEdit::textChanged, this, [this](const QString &text)
     {
         this->m_proxy->setFilterFixedString(text);
-        this->m_treeProxy->setFilterFixedString(text);
+        this->setTreeFilter(text);
         this->updateStatusBar();
     });
     connect(this->ui->runNewTaskButton, &QPushButton::clicked, this, &ProcessesWidget::runNewTask);
@@ -404,6 +404,8 @@ void ProcessesWidget::setTreeViewMode(bool enabled)
     if (enabled)
     {
         this->m_treeModel->SetProcesses(this->m_lastProcessSnapshot.isEmpty() ? this->m_model->GetProcesses() : this->m_lastProcessSnapshot);
+        if (this->isTreeFiltered())
+            this->m_treeView->expandAll();
         if (this->m_treeModel->rowCount() > 0)
             this->m_treeView->resizeColumnToContents(OS::ProcessTreeModel::ColName);
     }
@@ -499,6 +501,7 @@ void ProcessesWidget::onRefreshFinished(int consumer, quint64 token, const QList
     UIHelper::TableSelectionSnapshot tableSnapshot;
     QList<pid_t> treeSelection;
     QSet<pid_t> expandedPids;
+    QSet<pid_t> collapsedPids;
     pid_t treeCurrentPid = 0;
     int treeScroll = 0;
 
@@ -508,7 +511,10 @@ void ProcessesWidget::onRefreshFinished(int consumer, quint64 token, const QList
     } else
     {
         treeSelection = this->selectedPids();
-        this->captureExpandedTreePids(QModelIndex(), expandedPids);
+        if (this->isTreeFiltered())
+            this->captureCollapsedTreePids(QModelIndex(), collapsedPids);
+        else
+            this->captureExpandedTreePids(QModelIndex(), expandedPids);
 
         if (QItemSelectionModel *sel = this->m_treeView->selectionModel())
         {
@@ -533,7 +539,7 @@ void ProcessesWidget::onRefreshFinished(int consumer, quint64 token, const QList
     if (this->m_treeViewMode)
     {
         this->m_treeModel->SetProcesses(this->m_lastProcessSnapshot);
-        this->restoreTreeStateDeferred(expandedPids, treeSelection, treeCurrentPid, treeScroll);
+        this->restoreTreeStateDeferred(expandedPids, collapsedPids, treeSelection, treeCurrentPid, treeScroll);
     } else
     {
         UIHelper::RestoreTableSelection(
@@ -578,12 +584,15 @@ void ProcessesWidget::showHeaderContextMenu(QHeaderView *header, int columnCount
         action->setCheckable(true);
         action->setChecked(!header->isSectionHidden(col));
         action->setData(col);
+        // Hiding the last column would leave no header to bring the others back.
+        action->setEnabled(header->isSectionHidden(col) || header->hiddenSectionCount() < header->count() - 1);
     }
 
     UIHelper::AddGlobalContextMenuItems(&menu, this);
 
     const QAction *chosen = menu.exec(header->mapToGlobal(pos));
-    if (!chosen)
+    // Other items, such as About, are not columns.
+    if (!chosen || !chosen->data().isValid())
         return;
 
     const int col = chosen->data().toInt();
@@ -1046,6 +1055,52 @@ void ProcessesWidget::applyIconSetting()
     this->m_treeView->viewport()->update();
 }
 
+void ProcessesWidget::setTreeFilter(const QString &text)
+{
+    const bool wasFiltered = this->isTreeFiltered();
+    if (!wasFiltered && !text.isEmpty())
+    {
+        this->m_expandedBeforeFilter.clear();
+        if (this->m_treeViewMode)
+            this->captureExpandedTreePids(QModelIndex(), this->m_expandedBeforeFilter);
+    }
+
+    this->m_treeProxy->setFilterFixedString(text);
+    if (!this->m_treeViewMode)
+        return;
+
+    if (!text.isEmpty())
+    {
+        // Matches can be anywhere in the tree, don't leave them inside closed branches.
+        this->m_treeView->expandAll();
+        this->m_treeView->resizeColumnToContents(OS::ProcessTreeModel::ColName);
+    } else if (wasFiltered)
+    {
+        this->m_treeView->collapseAll();
+        this->restoreExpandedTreePids(QModelIndex(), this->m_expandedBeforeFilter);
+        this->m_treeView->resizeColumnToContents(OS::ProcessTreeModel::ColName);
+    }
+}
+
+bool ProcessesWidget::isTreeFiltered() const
+{
+    return !this->m_treeProxy->filterRegularExpression().pattern().isEmpty();
+}
+
+void ProcessesWidget::captureCollapsedTreePids(const QModelIndex &parentProxy, QSet<pid_t> &collapsedPids) const
+{
+    const int rows = this->m_treeProxy->rowCount(parentProxy);
+    for (int r = 0; r < rows; ++r)
+    {
+        const QModelIndex proxyIdx = this->m_treeProxy->index(r, OS::ProcessTreeModel::ColPid, parentProxy);
+        if (this->m_treeProxy->rowCount(proxyIdx) == 0)
+            continue;
+        if (!this->m_treeView->isExpanded(proxyIdx))
+            collapsedPids.insert(static_cast<pid_t>(proxyIdx.data(Qt::UserRole).toLongLong()));
+        this->captureCollapsedTreePids(proxyIdx, collapsedPids);
+    }
+}
+
 void ProcessesWidget::captureExpandedTreePids(const QModelIndex &parentProxy, QSet<pid_t> &expandedPids) const
 {
     const int rows = this->m_treeProxy->rowCount(parentProxy);
@@ -1082,14 +1137,28 @@ void ProcessesWidget::restoreExpandedTreePids(const QModelIndex &sourceParent, c
 }
 
 void ProcessesWidget::restoreTreeStateDeferred(const QSet<pid_t> &expandedPids,
+                                               const QSet<pid_t> &collapsedPids,
                                                const QList<pid_t> &treeSelection,
                                                pid_t treeCurrentPid,
                                                int treeScroll)
 {
     // Defer restoration until the proxy/view settle after model reset/sort.
-    QTimer::singleShot(0, this, [this, expandedPids, treeSelection, treeCurrentPid, treeScroll]()
+    QTimer::singleShot(0, this, [this, expandedPids, collapsedPids, treeSelection, treeCurrentPid, treeScroll]()
     {
-        this->restoreExpandedTreePids(QModelIndex(), expandedPids);
+        if (this->isTreeFiltered())
+        {
+            // While searching everything is open, except what the user closed.
+            this->m_treeView->expandAll();
+            for (const pid_t pid : collapsedPids)
+            {
+                const QModelIndex proxy = this->m_treeProxy->mapFromSource(this->m_treeModel->IndexForPid(pid));
+                if (proxy.isValid())
+                    this->m_treeView->collapse(proxy);
+            }
+        } else
+        {
+            this->restoreExpandedTreePids(QModelIndex(), expandedPids);
+        }
 
         if (QItemSelectionModel *sel = this->m_treeView->selectionModel())
         {
@@ -1227,8 +1296,17 @@ void ProcessesWidget::sendSignalToSelected(int signal)
         return;
 
     QStringList errors;
-    for (pid_t pid : pids)
+    for (const OS::Process &proc : selected)
     {
+        // It may have ended while the dialog was open, or together with a parent from this selection.
+        // Its PID could even belong to a different process by now.
+        const pid_t pid = proc.PID;
+        if (!OS::Process::IsRunning(proc.GetIdentity()))
+        {
+            LOG_INFO(QString("PID %1 has already ended").arg(pid));
+            continue;
+        }
+
         QString err;
         if (!OS::ProcessHelper::SendSignal(pid, signal, err))
         {
@@ -1248,8 +1326,8 @@ void ProcessesWidget::sendSignalToSelected(int signal)
 
 void ProcessesWidget::reniceSelected()
 {
-    const QList<pid_t> pids = this->selectedPids();
-    if (pids.isEmpty())
+    const QList<OS::Process> selected = this->selectedProcesses();
+    if (selected.isEmpty())
         return;
 
     bool ok;
@@ -1258,8 +1336,17 @@ void ProcessesWidget::reniceSelected()
         return;
 
     QStringList errors;
-    for (pid_t pid : pids)
+    for (const OS::Process &proc : selected)
     {
+        // It may have ended while the dialog was open, or together with a parent from this selection.
+        // Its PID could even belong to a different process by now.
+        const pid_t pid = proc.PID;
+        if (!OS::Process::IsRunning(proc.GetIdentity()))
+        {
+            LOG_INFO(QString("PID %1 has already ended").arg(pid));
+            continue;
+        }
+
         QString err;
         if (!OS::ProcessHelper::Renice(pid, nice, err))
         {

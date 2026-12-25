@@ -19,11 +19,11 @@
 #ifndef GLOBALS_H
 #define GLOBALS_H
 
-#define TUX_MANAGER_VERSION_STRING     "1.1.0.gpu2"
+#define TUX_MANAGER_VERSION_STRING     "1.1.0.gpu3"
 #define TUX_MANAGER_PRODUCT_NAME       "TuxManager"
 
-/// Number of historical samples kept per metric (max graph window: 15 min at 1 Hz).
-#define TUX_MANAGER_HISTORY_SIZE       900
+/// Number of historical samples kept per metric (max graph window: 15 min at the fastest refresh rate, 4 Hz).
+#define TUX_MANAGER_HISTORY_SIZE       3600
 #define TUX_MANAGER_TASK_HISTORY       20
 
 /// Minimum dynamic rate graph scale, in bytes per second, so idle I/O graphs do not collapse to 0
