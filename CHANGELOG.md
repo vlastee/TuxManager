@@ -1,3 +1,10 @@
+# 1.1.0.gpu2
+  * Processes: GPU % and GPU MEM now also work with AMD (amdgpu) and Intel (i915, xe) GPUs, using the DRM usage statistics of the kernel
+    * Only processes of the current user can be read, unless Tux Manager runs as root
+    * GPU handles that are shared by several processes are counted once
+  * Processes: GPUs of different vendors are combined, memory is summed and the load is the one of the busiest GPU
+  * Processes: the width of the PID column in the tree view is now remembered
+
 # 1.1.0.gpu1
 Release of the [vlastee/TuxManager](https://github.com/vlastee/TuxManager) fork, based on upstream master after 1.1.0.
 

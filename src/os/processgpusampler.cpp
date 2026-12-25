@@ -170,6 +170,12 @@ bool ProcessGpuSampler::load()
 
 void ProcessGpuSampler::Annotate(QList<Process> &processes)
 {
+    this->annotateNvidia(processes);
+    this->m_drm.Annotate(processes);
+}
+
+void ProcessGpuSampler::annotateNvidia(QList<Process> &processes)
+{
     if (!this->load())
         return;
 

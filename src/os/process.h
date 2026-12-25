@@ -82,7 +82,7 @@ namespace OS
             bool    IOPermissionDenied { false }; ///< True when I/O metrics were skipped due to permissions.
             bool    UsesGPU       { false };  ///< True when the GPU driver lists this process.
             double  GPUPercent    { 0.0 };    ///< GPU load in percent, from the GPU driver.
-            quint64 GPUMemoryKb   { 0 };      ///< Dedicated GPU memory in KiB, from the GPU driver.
+            quint64 GPUMemoryKb   { 0 };      ///< GPU memory in KiB, from the GPU driver.
             QString IconName;                 ///< Theme icon name or absolute icon path resolved by AppRegistry, empty for generic
 
             /// Load a snapshot of every running process from /proc.

@@ -328,6 +328,7 @@ void ProcessesWidget::setupTable()
     connect(treeHeader, &QHeaderView::sectionMoved, this, [this]() { this->saveTreeHeaderState(); });
     connect(treeHeader, &QHeaderView::sectionResized, this, [this]() { this->saveTreeHeaderState(); });
     this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColName, 220);
+    this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColPid, 65);
     this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColUser, 90);
     this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColState, 90);
     this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColCpu, 65);
@@ -372,7 +373,6 @@ void ProcessesWidget::setupTable()
         this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColGpu, 65);
         this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColGpuMem, 85);
     }
-    this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColPid, 65);
     this->syncAllProcessColumnVisibility();
     this->m_treeHeaderPersistenceEnabled = true;
     if (placeGpuColumns || savedProcessColumnSchemaVersion < PROCESS_COLUMN_SCHEMA_VERSION)

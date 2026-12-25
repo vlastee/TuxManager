@@ -43,6 +43,7 @@ SOURCES += \
     os/appregistry.cpp \
     os/process.cpp \
     os/processgpusampler.cpp \
+    os/processdrmsampler.cpp \
     os/processrefreshservice.cpp \
     os/processtreemodel.cpp \
     os/processmodel.cpp \
@@ -102,6 +103,7 @@ HEADERS += \
     os/appregistry.h \
     os/process.h \
     os/processgpusampler.h \
+    os/processdrmsampler.h \
     os/processrefreshservice.h \
     os/processtreemodel.h \
     os/processmodel.h \

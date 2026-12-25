@@ -20,11 +20,13 @@
 #define OS_PROCESSGPUSAMPLER_H
 
 #include "process.h"
+#include "processdrmsampler.h"
 
 namespace OS
 {
-    /// Fills in per-process GPU load and GPU memory using the NVIDIA driver library (NVML).
-    /// Does nothing when no NVIDIA driver is present. Use from one thread only.
+    /// Fills in per-process GPU load and GPU memory: NVIDIA through the driver library (NVML), other
+    /// GPUs through the kernel (ProcessDrmSampler). With several GPUs the memory is summed and the load
+    /// is the one of the busiest GPU. Use from one thread only.
     class ProcessGpuSampler
     {
         public:
@@ -37,10 +39,12 @@ namespace OS
 
         private:
             bool load();
+            void annotateNvidia(QList<Process> &processes);
 
             void *m_lib { nullptr };
             bool  m_loadAttempted { false };
             bool  m_initialized { false };
+            ProcessDrmSampler m_drm;
     };
 }
 

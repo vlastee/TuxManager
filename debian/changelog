@@ -1,3 +1,11 @@
+tux-manager (1.1.0.gpu2) unstable; urgency=medium
+
+  * Add AMD and Intel support to the per-process GPU columns
+  * Combine GPUs of different vendors in the per-process GPU columns
+  * Keep the width of the PID column in the process tree
+
+ -- vlastee <3082373+vlastee@users.noreply.github.com>  Thu, 24 Dec 2026 20:30:00 -0500
+
 tux-manager (1.1.0.gpu1) unstable; urgency=medium
 
   * Add per-process GPU load and GPU memory columns for NVIDIA cards

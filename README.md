@@ -6,7 +6,7 @@ This is a fork of [benapetr/TuxManager](https://github.com/benapetr/TuxManager) 
 
 | Change | Details |
 | --- | --- |
-| **GPU % and GPU MEM columns** | See which process uses the graphics card, in both the process table and the process tree. Click a column to sort by it. |
+| **GPU % and GPU MEM columns** | See which process uses the graphics card (NVIDIA, AMD or Intel), in both the process table and the process tree. Click a column to sort by it. |
 | **CPU % of the whole processor** | All threads together are 100 %, like in Windows Task Manager. On a 24-thread CPU, a process that keeps one thread busy shows about 4 %, where the original shows 100 %. |
 | **Highest first** | The first click on a column header sorts descending, the second click reverses it. |
 
@@ -14,10 +14,17 @@ This is a fork of [benapetr/TuxManager](https://github.com/benapetr/TuxManager) 
 
 ### Notes on the GPU columns
 
-* They need an NVIDIA card with the proprietary driver (`libnvidia-ml.so.1`). On other systems the columns stay empty; AMD and Intel GPUs still work on the Performance tab.
-* An empty cell means that the process does not use the NVIDIA card.
-* With more than one NVIDIA card, GPU MEM is the sum of all cards and GPU % is the busiest one.
-* Values refresh together with the rest of the table. The driver samples the load about once per second, so very short spikes may not show up.
+| GPU | Source | Processes you can see |
+| --- | --- | --- |
+| NVIDIA | Proprietary driver (`libnvidia-ml.so.1`) | All users |
+| AMD | Kernel driver `amdgpu` | Your own, all users when run as root |
+| Intel | Kernel driver `i915` or `xe` | Your own, all users when run as root |
+
+* An empty cell means that the process does not use a GPU, or that the kernel does not let you read it. On AMD and Intel this can include parts of the desktop itself.
+* With more than one GPU, also from different vendors, GPU MEM is the sum of all of them and GPU % is the busiest one.
+* On AMD and Intel, GPU % is the busiest engine (for example 3D or video encoding), and GPU MEM includes system memory used for graphics. Older kernels may not report the memory for Intel.
+* AMD was tested on integrated graphics (Ryzen 9 9900X) next to an NVIDIA card. Intel and setups with several cards were only tested with simulated driver data, not on real hardware.
+* Values refresh together with the rest of the table. The NVIDIA driver samples the load about once per second, so very short spikes may not show up.
 * To hide or show columns, right-click any column header.
 
 [Open full-size screenshots](screenshots/screenshots.md)
