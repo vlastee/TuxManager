@@ -75,18 +75,24 @@ int Network::readLinkSpeedMbps(const QString &name)
     return speed;
 }
 
-void Network::refreshNetworkState(bool force)
+bool Network::refreshNetworkState(bool force)
 {
     if (!force)
     {
         ++this->m_networkStateRefreshCounter;
         if (this->m_networkStateRefreshCounter < 10)
-            return;
+            return false;
     }
 
     this->m_networkStateRefreshCounter = 0;
+    bool changed = false;
     for (const auto &n : this->m_networks)
-        n->IsActive = isActiveNetworkInterface(n->Name);
+    {
+        const bool active = isActiveNetworkInterface(n->Name);
+        changed |= (active != n->IsActive);
+        n->IsActive = active;
+    }
+    return changed;
 }
 
 void Network::refreshNetworkMetadata(bool force)
@@ -200,41 +206,38 @@ bool Network::Sample()
 
     std::sort(seenNames.begin(), seenNames.end());
 
-    const bool initializingNetworks = this->m_networks.empty();
-    if (initializingNetworks)
-    {
-        this->m_networks.reserve(seenNames.size());
-        for (const QString &name : seenNames)
-        {
-            if (!isActiveNetworkInterface(name))
-                continue;
-
-            auto n = std::make_unique<NetworkInfo>();
-            n->Name = name;
-            n->IsActive = true;
-            this->m_networks.push_back(std::move(n));
-        }
-    }
-
-    bool topologyChanged = false;
-    QSet<QString> seenNameSet(seenNames.cbegin(), seenNames.cend());
+    QSet<QString> knownNames;
+    bool topologyChanged = this->m_networks.empty();
     for (const auto &n : std::as_const(this->m_networks))
     {
-        if (!seenNameSet.contains(n->Name))
-        {
-            topologyChanged = true;
-            break;
-        }
+        knownNames.insert(n->Name);
+        const bool present = countersByName.contains(n->Name);
+        topologyChanged |= (present != n->Present);
+        n->Present = present;
     }
 
-    this->refreshNetworkState(initializingNetworks || topologyChanged);
-    this->refreshNetworkMetadata(initializingNetworks || topologyChanged);
+    // Interfaces can show up at any time, for example Wi-Fi, a VPN or a USB adapter.
+    const bool initializing = this->m_networks.empty();
+    for (const QString &name : std::as_const(seenNames))
+    {
+        // Containers create a veth with a random name on every start, those would pile up over time.
+        if (knownNames.contains(name) || (!initializing && name.startsWith(QLatin1String("veth"))) || !isActiveNetworkInterface(name))
+            continue;
+
+        auto n = std::make_unique<NetworkInfo>();
+        n->Name = name;
+        this->m_networks.push_back(std::move(n));
+        topologyChanged = true;
+    }
+
+    const bool stateChanged = this->refreshNetworkState(topologyChanged);
+    this->refreshNetworkMetadata(topologyChanged || stateChanged);
 
     if (!this->m_netTimer.isValid())
         this->m_netTimer.start();
 
     const qint64 nowMs = this->m_netTimer.elapsed();
-    const qint64 dtMs = (this->m_prevNetSampleMs > 0) ? (nowMs - this->m_prevNetSampleMs) : 0;
+    const qint64 dtMs = (this->m_prevNetSampleMs >= 0) ? (nowMs - this->m_prevNetSampleMs) : 0;
     this->m_prevNetSampleMs = nowMs;
 
     for (const auto &n : this->m_networks)
@@ -242,20 +245,21 @@ bool Network::Sample()
         const auto it = countersByName.constFind(n->Name);
         if (!n->IsActive || it == countersByName.cend())
         {
+            n->HasBaseline = false;
             n->RxBps = 0.0;
             n->TxBps = 0.0;
-            Misc::PushHistoryAndUpdateMax(n->RxHistory, 0.0, n->MaxThroughputBps);
-            Misc::PushHistoryAndUpdateMax(n->TxHistory, 0.0, n->MaxThroughputBps);
+            Misc::PushHistories(n->RxHistory, 0.0, n->TxHistory, 0.0, n->MaxThroughputBps);
             continue;
         }
 
         const NetCounters c = it.value();
-        if (dtMs <= 0)
+        // The counters of an interface that just appeared are totals, not the traffic since the last sample.
+        if (dtMs <= 0 || !n->HasBaseline)
         {
+            n->HasBaseline = true;
             n->PrevRxBytes = c.rxBytes;
             n->PrevTxBytes = c.txBytes;
-            Misc::PushHistoryAndUpdateMax(n->RxHistory, 0.0, n->MaxThroughputBps);
-            Misc::PushHistoryAndUpdateMax(n->TxHistory, 0.0, n->MaxThroughputBps);
+            Misc::PushHistories(n->RxHistory, 0.0, n->TxHistory, 0.0, n->MaxThroughputBps);
             continue;
         }
 
@@ -266,8 +270,7 @@ bool Network::Sample()
 
         n->RxBps = static_cast<double>(dRx) * 1000.0 / static_cast<double>(dtMs);
         n->TxBps = static_cast<double>(dTx) * 1000.0 / static_cast<double>(dtMs);
-        Misc::PushHistoryAndUpdateMax(n->RxHistory, n->RxBps, n->MaxThroughputBps);
-        Misc::PushHistoryAndUpdateMax(n->TxHistory, n->TxBps, n->MaxThroughputBps);
+        Misc::PushHistories(n->RxHistory, n->RxBps, n->TxHistory, n->TxBps, n->MaxThroughputBps);
     }
 
     return true;

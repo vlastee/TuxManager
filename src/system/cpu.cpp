@@ -118,7 +118,8 @@ bool CPU::Sample()
             const quint64 dKernel = (kernelAll > this->m_prevCpuKernel) ? (kernelAll - this->m_prevCpuKernel) : 0;
 
             double pct = 0.0, kpct = 0.0;
-            if (dTotal > 0)
+            // Without a previous sample this would be the average since boot
+            if (dTotal > 0 && this->m_prevCpuTotal > 0)
             {
                 pct  = (1.0 - static_cast<double>(dIdle)   / static_cast<double>(dTotal)) * 100.0;
                 kpct =        static_cast<double>(dKernel) / static_cast<double>(dTotal)  * 100.0;
@@ -144,7 +145,8 @@ bool CPU::Sample()
             const quint64 dKernel = (kernelC > c.PrevKernel) ? (kernelC - c.PrevKernel) : 0;
 
             double pct = 0.0, kpct = 0.0;
-            if (dTotal > 0)
+            // Without a previous sample this would be the average since boot
+            if (dTotal > 0 && c.PrevTotal > 0)
             {
                 pct  = (1.0 - static_cast<double>(dIdle)   / static_cast<double>(dTotal)) * 100.0;
                 kpct =        static_cast<double>(dKernel) / static_cast<double>(dTotal)  * 100.0;

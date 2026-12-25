@@ -37,7 +37,7 @@ namespace Misc
     //! Formats bytes per second with binary units and B/s fallback for sub-KB values.
     QString FormatBytesPerSecond(double bytesPerSec);
 
-    //! Formats bits per second with binary units and b/s fallback for sub-Kb values.
+    //! Formats bits per second with decimal units and b/s fallback for sub-Kb values.
     QString FormatBitsPerSecond(double bytesPerSec);
 
     //! Formats a byte quantity using binary units (B, KB, MB, GB, TB).
@@ -60,7 +60,12 @@ namespace Misc
     bool TextContainsAnyToken(const QString &text, const QStringList &tokens);
     QString FileNameFromSymlink(const QString &path);
 
-    void PushHistoryAndUpdateMax(HistoryBuffer &vec, double val, double &cachedMax, double minMax = TUX_MANAGER_MIN_RATE);
+    //! Adds a sample to two histories drawn in the same graph and updates the scale of that graph, which is
+    //! the highest value of both within the visible time.
+    void PushHistories(HistoryBuffer &first, double firstValue, HistoryBuffer &second, double secondValue, double &max, double minMax = TUX_MANAGER_MIN_RATE);
+
+    //! Decodes the octal escapes (\040 for a space) of paths in mountinfo and swaps
+    QByteArray UnescapeKernelPath(const QByteArray &path);
 }
 
 #endif // MISC_H

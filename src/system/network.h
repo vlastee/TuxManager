@@ -37,6 +37,8 @@ class Network
             QString         IPv4;
             QStringList     IPv6;
             bool            IsActive { true };
+            bool            Present { true };       ///< False after the interface was removed
+            bool            HasBaseline { false };  ///< Prev* counters are from the previous sample
             int             LinkSpeedMbps { 0 };
             quint64         PrevRxBytes { 0 };
             quint64         PrevTxBytes { 0 };
@@ -60,13 +62,14 @@ class Network
         static QString networkTypeFromArpType(int arpType);
         static int readLinkSpeedMbps(const QString &name);
 
-        void refreshNetworkState(bool force = false);
+        //! Returns true when an interface went up or down
+        bool refreshNetworkState(bool force = false);
         void refreshNetworkMetadata(bool force = false);
 
         std::vector<std::unique_ptr<NetworkInfo>>   m_networks;
         NetworkInfo            m_nullNetwork;
         QElapsedTimer          m_netTimer;
-        qint64                 m_prevNetSampleMs { 0 };
+        qint64                 m_prevNetSampleMs { -1 };
         int                    m_networkStateRefreshCounter { 0 };
         int                    m_networkMetadataRefreshCounter { 0 };
 };

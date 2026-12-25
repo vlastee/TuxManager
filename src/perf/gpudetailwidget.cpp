@@ -226,6 +226,15 @@ void GpuDetailWidget::onUpdated()
         return;
 
     const GPU::GPUInfo &gpu = Metrics::GetGPU()->FromIndex(this->m_gpuIndex);
+    // Some drivers report their engines only after they were used for the first time.
+    if (!this->m_engineSelectors.isEmpty() && this->m_engineSelectors.first()
+        && this->m_engineSelectors.first()->count() != static_cast<int>(gpu.Engines.size()))
+    {
+        this->rebuildEngineSelectors();
+        for (int slot = 0; slot < this->m_engineGraphs.size(); ++slot)
+            this->bindEngineGraphSource(slot);
+    }
+
     const double util = gpu.UtilPct;
     const int tempC = gpu.TemperatureC;
     const bool hasCoreClock = gpu.CoreClockMHz >= 0;

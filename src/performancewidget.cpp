@@ -260,7 +260,7 @@ void PerformanceWidget::setupDiskPanels()
 {
     const ColorScheme *scheme = ColorScheme::GetCurrent();
     const int count = Metrics::GetStorage()->DiskCount();
-    for (int i = 0; i < count; ++i)
+    for (int i = this->m_diskItems.size(); i < count; ++i)
     {
         const Storage::DiskInfo &disk = Metrics::GetStorage()->FromIndex(i);
         this->m_diskNames.append(disk.Name);
@@ -282,7 +282,7 @@ void PerformanceWidget::setupGpuPanels()
 {
     const ColorScheme *scheme = ColorScheme::GetCurrent();
     const int count = Metrics::GetGPU()->GpuCount();
-    for (int i = 0; i < count; ++i)
+    for (int i = this->m_gpuItems.size(); i < count; ++i)
     {
         const GPU::GPUInfo &gpu = Metrics::GetGPU()->FromIndex(i);
         this->m_gpuNames.append(gpu.Name);
@@ -304,7 +304,7 @@ void PerformanceWidget::setupNetworkPanels()
 {
     const ColorScheme *scheme = ColorScheme::GetCurrent();
     const int count = Metrics::GetNetwork()->NetworkCount();
-    for (int i = 0; i < count; ++i)
+    for (int i = this->m_networkItems.size(); i < count; ++i)
     {
         const Network::NetworkInfo &network = Metrics::GetNetwork()->FromIndex(i);
         this->m_networkNames.append(network.Name);
@@ -326,8 +326,27 @@ void PerformanceWidget::setupNetworkPanels()
 // Slots
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void PerformanceWidget::addPanelsForNewDevices()
+{
+    if (this->m_diskItems.size() >= Metrics::GetStorage()->DiskCount()
+        && this->m_networkItems.size() >= Metrics::GetNetwork()->NetworkCount())
+    {
+        return;
+    }
+
+    this->setupDiskPanels();
+    this->setupNetworkPanels();
+    this->applySidePanelOrder();
+    this->applySidePanelGridEnabled();
+    this->tagTimeAxisLabels();
+    this->applyGraphWindowSeconds();
+    this->applyPanelVisibility();
+}
+
 void PerformanceWidget::onProviderUpdated()
 {
+    this->addPanelsForNewDevices();
+
     // Update CPU side panel item
     const double cpuPct = Metrics::GetCPU()->CpuPercent();
     const int cpuTempC = Metrics::GetCPU()->CpuTemperatureC();
@@ -383,6 +402,7 @@ void PerformanceWidget::onProviderUpdated()
                 continue;
 
             const Storage::DiskInfo &disk = Metrics::GetStorage()->FromIndex(i);
+            this->m_sidePanel->SetItemVisible(item, disk.Present);
             const QString diskSub = tr("%1 %2", "%1=disk type %2=active percentage").arg(disk.Type, QString::number(disk.ActivePct, 'f', 0) + "%");
             item->Update(diskSub);
         }
@@ -420,6 +440,7 @@ void PerformanceWidget::onProviderUpdated()
                 continue;
 
             const Network::NetworkInfo &network = Metrics::GetNetwork()->FromIndex(i);
+            this->m_sidePanel->SetItemVisible(item, network.Present);
             const QString uploadRate = CFG->PerfNetworkUseBits
                                        ? Misc::FormatBitsPerSecond(network.TxBps)
                                        : Misc::FormatBytesPerSecond(network.TxBps);
@@ -677,10 +698,10 @@ void PerformanceWidget::applyPanelVisibility()
     this->m_sidePanel->SetItemVisible(this->m_memoryItem, CFG->PerfShowMemory);
     this->m_sidePanel->SetItemVisible(this->m_swapItem, CFG->PerfShowSwap);
 
-    for (Perf::SidePanelItem *item : std::as_const(this->m_diskItems))
-        this->m_sidePanel->SetItemVisible(item, CFG->PerfShowDisks);
-    for (Perf::SidePanelItem *item : std::as_const(this->m_networkItems))
-        this->m_sidePanel->SetItemVisible(item, CFG->PerfShowNetwork);
+    for (int i = 0; i < this->m_diskItems.size(); ++i)
+        this->m_sidePanel->SetItemVisible(this->m_diskItems.at(i), CFG->PerfShowDisks && Metrics::GetStorage()->FromIndex(i).Present);
+    for (int i = 0; i < this->m_networkItems.size(); ++i)
+        this->m_sidePanel->SetItemVisible(this->m_networkItems.at(i), CFG->PerfShowNetwork && Metrics::GetNetwork()->FromIndex(i).Present);
     for (Perf::SidePanelItem *item : std::as_const(this->m_gpuItems))
         this->m_sidePanel->SetItemVisible(item, CFG->PerfShowGpu);
 

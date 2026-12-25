@@ -80,6 +80,7 @@ class ServicesWidget : public QWidget
         bool                m_tableContextMenuOpen { false };
         bool                m_refreshInFlight { false };
         bool                m_refreshPending { false };
+        bool                m_loaded { false };
         bool                m_headerPersistenceEnabled { false };
         quint64             m_refreshToken { 0 };
 

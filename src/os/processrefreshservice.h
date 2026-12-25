@@ -54,9 +54,9 @@ namespace OS
 
         private:
             ProcessGpuSampler m_gpuSampler;
-            QHash<pid_t, quint64> m_prevTicks;
-            QHash<pid_t, quint64> m_prevIoReadBytes;
-            QHash<pid_t, quint64> m_prevIoWriteBytes;
+            QHash<Process::Identity, quint64> m_prevTicks;
+            QHash<Process::Identity, quint64> m_prevIoReadBytes;
+            QHash<Process::Identity, quint64> m_prevIoWriteBytes;
             quint64               m_prevCpuTotalTicks { 0 };
             QElapsedTimer         m_prevIoSampleTimer;
             int                   m_numCpus { 1 };

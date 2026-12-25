@@ -8,6 +8,23 @@
   * Performance: graphs now cover the selected time at every refresh interval, not only at 1 second
   * Performance: the tooltip of a graph now updates while the mouse rests on it
   * Run new task: files selected with Browse can be started
+  * Processes, Users and Services: the lists are loaded once when the application starts with refresh paused, instead of staying empty
+  * Processes, Users and Services: names are sorted without regard to upper and lower case
+  * Users: branches stay open and the selection is kept when the order of users or processes changes
+  * Users: sorting works while refresh is paused, and no longer causes wrong CPU values for a moment
+  * Users: nobody and the dynamic users of systemd services are no longer listed as logged in users
+  * Users: Go to process now also works when the process list was not loaded yet
+  * Services: the window no longer freezes while a service is started or stopped, for example while a password is asked
+  * Services: a refused or cancelled action is no longer repeated through systemctl, which could ask for the password again
+  * Services: names and descriptions with accents or other non-English letters are shown correctly
+  * Performance: network interfaces and disks connected while the application runs now get a page, and the page hides when they are gone
+  * Performance: newly connected devices no longer start with a huge false peak
+  * Performance: the scale of throughput graphs follows the visible time, so an old peak no longer keeps them flat
+  * Perf -> Disk: fixed missing formatted size of disks mounted at a path with a space
+  * Perf -> Network: address, speed and type are updated while the page is open
+  * Perf -> Network: speeds in bits use decimal units, a full 1 Gb/s link is no longer shown as 954 Mb/s
+  * Perf -> GPU: engines that a driver reports later are added to the lists
+  * Fixed a crash when closing the application while a refresh was stuck
 
 # 1.1.0.gpu2
   * Processes: GPU % and GPU MEM now also work with AMD (amdgpu) and Intel (i915, xe) GPUs, using the DRM usage statistics of the kernel

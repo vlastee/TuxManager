@@ -153,12 +153,12 @@ void Storage::refreshDisks(const QSet<QString> &measurableDevices)
             if (sepIdx < 0 || sepIdx + 2 >= parts.size())
                 continue;
 
-            const QString source = QString::fromUtf8(parts.at(sepIdx + 2));
+            const QString source = QString::fromUtf8(Misc::UnescapeKernelPath(parts.at(sepIdx + 2)));
             if (!source.startsWith("/dev/"))
                 continue;
             const QString raw = Storage::kernelDeviceName(source);
 
-            const QString mountPoint = (parts.size() > 4) ? QString::fromUtf8(parts.at(4)) : QString();
+            const QString mountPoint = (parts.size() > 4) ? QString::fromUtf8(Misc::UnescapeKernelPath(parts.at(4))) : QString();
             if (!mountPoint.isEmpty())
             {
                 mountPointsByRaw[raw].insert(mountPoint);
@@ -193,7 +193,7 @@ void Storage::refreshDisks(const QSet<QString> &measurableDevices)
             const QList<QByteArray> parts = line.simplified().split(' ');
             if (parts.isEmpty())
                 continue;
-            const QString src = QString::fromUtf8(parts.at(0));
+            const QString src = QString::fromUtf8(Misc::UnescapeKernelPath(parts.at(0)));
             if (!src.startsWith("/dev/"))
                 continue;
             const QString raw = Storage::kernelDeviceName(src);
@@ -330,7 +330,7 @@ bool Storage::Sample()
         this->m_diskTimer.start();
 
     const qint64 nowMs = this->m_diskTimer.elapsed();
-    const qint64 dtMs = (this->m_prevDiskSampleMs > 0) ? (nowMs - this->m_prevDiskSampleMs) : 0;
+    const qint64 dtMs = (this->m_prevDiskSampleMs >= 0) ? (nowMs - this->m_prevDiskSampleMs) : 0;
     this->m_prevDiskSampleMs = nowMs;
 
     static constexpr double kSectorBytes = 512.0;
@@ -338,29 +338,31 @@ bool Storage::Sample()
     for (const auto &d : this->m_disks)
     {
         const auto it = countersByName.constFind(d->Name);
-        if (it == countersByName.cend())
+        d->Present = (it != countersByName.cend());
+        if (!d->Present)
         {
+            d->HasBaseline = false;
             d->ActivePct = 0.0;
             d->ReadBps = 0.0;
             d->WriteBps = 0.0;
             d->AvgResponseMs = 0.0;
             d->ActiveHistory.Push(0.0);
-            Misc::PushHistoryAndUpdateMax(d->ReadHistory, 0.0, d->MaxTransferBps);
-            Misc::PushHistoryAndUpdateMax(d->WriteHistory, 0.0, d->MaxTransferBps);
+            Misc::PushHistories(d->ReadHistory, 0.0, d->WriteHistory, 0.0, d->MaxTransferBps);
             continue;
         }
 
         const DiskCounters c = it.value();
-        if (dtMs <= 0)
+        // The counters of a disk that just appeared are totals, not the traffic since the last sample.
+        if (dtMs <= 0 || !d->HasBaseline)
         {
+            d->HasBaseline   = true;
             d->PrevReadSecs  = c.readSectors;
             d->PrevWriteSecs = c.writeSectors;
             d->PrevIoMs      = c.ioMs;
             d->PrevIos       = c.completedIos;
             d->PrevIoWaitMs  = c.ioWaitMs;
             d->ActiveHistory.Push(0.0);
-            Misc::PushHistoryAndUpdateMax(d->ReadHistory, 0.0, d->MaxTransferBps);
-            Misc::PushHistoryAndUpdateMax(d->WriteHistory, 0.0, d->MaxTransferBps);
+            Misc::PushHistories(d->ReadHistory, 0.0, d->WriteHistory, 0.0, d->MaxTransferBps);
             continue;
         }
 
@@ -382,8 +384,7 @@ bool Storage::Sample()
         d->AvgResponseMs = (dIos > 0) ? static_cast<double>(dIoWaitMs) / static_cast<double>(dIos) : 0.0;
 
         d->ActiveHistory.Push(d->ActivePct);
-        Misc::PushHistoryAndUpdateMax(d->ReadHistory, d->ReadBps, d->MaxTransferBps);
-        Misc::PushHistoryAndUpdateMax(d->WriteHistory, d->WriteBps, d->MaxTransferBps);
+        Misc::PushHistories(d->ReadHistory, d->ReadBps, d->WriteHistory, d->WriteBps, d->MaxTransferBps);
     }
 
     return true;

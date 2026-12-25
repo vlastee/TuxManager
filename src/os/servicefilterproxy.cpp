@@ -23,6 +23,7 @@ using namespace OS;
 ServiceFilterProxy::ServiceFilterProxy(QObject *parent) : QSortFilterProxyModel(parent)
 {
     this->setSortRole(Qt::UserRole);
+    this->setSortCaseSensitivity(Qt::CaseInsensitive);
     this->setFilterRole(Qt::DisplayRole);
     this->setFilterCaseSensitivity(Qt::CaseInsensitive);
     this->setFilterKeyColumn(-1);

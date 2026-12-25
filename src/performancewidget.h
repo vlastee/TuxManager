@@ -86,6 +86,7 @@ class PerformanceWidget : public QWidget
         void setupDiskPanels();
         void setupNetworkPanels();
         void setupGpuPanels();
+        void addPanelsForNewDevices();
         void applySidePanelOrder();
         void tagTimeAxisLabels();
         void applyPanelVisibility();

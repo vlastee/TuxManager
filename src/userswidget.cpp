@@ -27,6 +27,7 @@
 #include <QMetaObject>
 #include <QMenu>
 #include <QScrollBar>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QTreeWidgetItem>
 
@@ -41,6 +42,12 @@ namespace
         double cpuPct { 0.0 };
         quint64 memKb { 0 };
     };
+
+    //! Skips system accounts, including nobody and the dynamic users of systemd services
+    bool isLoginUser(uid_t uid)
+    {
+        return uid >= 1000 && (uid < 61184 || uid > 65535);
+    }
 
     uid_t userId(const QTreeWidgetItem *item)
     {
@@ -109,8 +116,8 @@ UsersWidget::UsersWidget(OS::ProcessRefreshService *processRefreshService, QWidg
     {
         this->m_sortColumn = column;
         this->m_sortOrder = order;
-        if (this->m_active && !CFG->RefreshPaused)
-            this->onTimerTick();
+        // A new snapshot right after the last one would show wrong CPU values, and there is none while paused.
+        this->rebuildTree(this->m_lastProcesses);
     });
 }
 
@@ -145,7 +152,8 @@ void UsersWidget::onTimerTick()
 
 void UsersWidget::startRefresh()
 {
-    if (CFG->RefreshPaused)
+    // Load the list once even when paused, there would be nothing to look at
+    if (CFG->RefreshPaused && !this->m_lastProcesses.isEmpty())
     {
         this->m_refreshPending = false;
         return;
@@ -184,6 +192,7 @@ void UsersWidget::onRefreshFinished(int consumer, quint64 token, const QList<OS:
     if (!this->m_active)
         return;
 
+    this->m_lastProcesses = processes;
     this->rebuildTree(processes);
 
     if (this->m_active && this->m_refreshPending && !CFG->RefreshPaused)
@@ -225,10 +234,20 @@ void UsersWidget::rebuildTree(const QList<OS::Process> &allProcs)
     QScrollBar *scrollbar = this->ui->treeWidget->verticalScrollBar();
     const int scrollPos = scrollbar ? scrollbar->value() : 0;
 
+    // Moving an item to its new place takes it out of the tree, which closes it and drops the selection.
+    QSet<QTreeWidgetItem *> expanded;
+    for (int i = 0; i < this->ui->treeWidget->topLevelItemCount(); ++i)
+    {
+        if (this->ui->treeWidget->topLevelItem(i)->isExpanded())
+            expanded.insert(this->ui->treeWidget->topLevelItem(i));
+    }
+    QTreeWidgetItem *current = this->ui->treeWidget->currentItem();
+    const bool currentSelected = current && current->isSelected();
+
     QHash<uid_t, UserAgg> agg;
     for (const OS::Process &p : allProcs)
     {
-        if (p.UID < 1000)
+        if (!isLoginUser(p.UID))
             continue;
 
         auto it = agg.find(p.UID);
@@ -267,8 +286,8 @@ void UsersWidget::rebuildTree(const QList<OS::Process> &allProcs)
         switch (this->m_sortColumn)
         {
             case 0:
-                if (left.name != right.name)
-                    return compare(left.name, right.name);
+                if (left.name.compare(right.name, Qt::CaseInsensitive) != 0)
+                    return compare(left.name.toCaseFolded(), right.name.toCaseFolded());
                 break;
             case 1:
                 if (!qFuzzyCompare(left.cpuPct + 1.0, right.cpuPct + 1.0))
@@ -334,8 +353,8 @@ void UsersWidget::rebuildTree(const QList<OS::Process> &allProcs)
             switch (this->m_sortColumn)
             {
                 case 0:
-                    if (x.Name != y.Name)
-                        return compare(x.Name, y.Name);
+                    if (x.Name.compare(y.Name, Qt::CaseInsensitive) != 0)
+                        return compare(x.Name.toCaseFolded(), y.Name.toCaseFolded());
                     break;
                 case 1:
                     if (!qFuzzyCompare(x.CPUPercent + 1.0, y.CPUPercent + 1.0))
@@ -382,14 +401,32 @@ void UsersWidget::rebuildTree(const QList<OS::Process> &allProcs)
         }
 
         for (QTreeWidgetItem *staleProcessItem : std::as_const(processItems))
+        {
+            if (staleProcessItem == current)
+                current = nullptr;
             delete staleProcessItem;
+        }
+
+        if (expanded.contains(userItem))
+            userItem->setExpanded(true);
     }
 
     for (QTreeWidgetItem *staleUserItem : std::as_const(userItems))
     {
+        if (current && (current == staleUserItem || current->parent() == staleUserItem))
+            current = nullptr;
         const int index = this->ui->treeWidget->indexOfTopLevelItem(staleUserItem);
         if (index >= 0)
             delete this->ui->treeWidget->takeTopLevelItem(index);
+    }
+
+    if (current)
+    {
+        this->ui->treeWidget->setCurrentItem(current, 0, currentSelected ? QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows
+                                                                         : QItemSelectionModel::NoUpdate);
+    } else
+    {
+        this->ui->treeWidget->selectionModel()->clear();
     }
 
     if (scrollbar)

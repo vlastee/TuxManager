@@ -72,7 +72,7 @@ bool Swap::Sample(bool &devicesChanged)
             continue;
 
         ParsedSwap parsed;
-        parsed.name = QString::fromUtf8(parts.at(0));
+        parsed.name = QString::fromUtf8(Misc::UnescapeKernelPath(parts.at(0)));
         parsed.type = QString::fromUtf8(parts.at(1));
         parsed.totalKb = parts.at(2).toLongLong();
         parsed.usedKb = parts.at(3).toLongLong();
@@ -180,7 +180,7 @@ bool Swap::Sample(bool &devicesChanged)
     if (!this->m_swapTimer.isValid())
         this->m_swapTimer.start();
     const qint64 nowMs = this->m_swapTimer.elapsed();
-    const qint64 dtMs = (this->m_prevSwapSampleMs > 0) ? (nowMs - this->m_prevSwapSampleMs) : 0;
+    const qint64 dtMs = (this->m_prevSwapSampleMs >= 0) ? (nowMs - this->m_prevSwapSampleMs) : 0;
     this->m_prevSwapSampleMs = nowMs;
 
     if (dtMs > 0)
@@ -199,7 +199,6 @@ bool Swap::Sample(bool &devicesChanged)
 
     this->m_prevSwapInPages = pswpin;
     this->m_prevSwapOutPages = pswpout;
-    Misc::PushHistoryAndUpdateMax(this->m_swapInHistory, this->m_swapInBps, this->m_swapMaxActivityBps);
-    Misc::PushHistoryAndUpdateMax(this->m_swapOutHistory, this->m_swapOutBps, this->m_swapMaxActivityBps);
+    Misc::PushHistories(this->m_swapInHistory, this->m_swapInBps, this->m_swapOutHistory, this->m_swapOutBps, this->m_swapMaxActivityBps);
     return true;
 }

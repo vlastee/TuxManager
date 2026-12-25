@@ -64,7 +64,7 @@ void ProcessRefreshWorker::fetch(int consumer,
 
         for (Process &proc : fresh)
         {
-            const auto it = this->m_prevTicks.constFind(proc.PID);
+            const auto it = this->m_prevTicks.constFind(proc.GetIdentity());
             if (it == this->m_prevTicks.cend() || proc.CPUTicks < it.value())
                 continue;
 
@@ -87,8 +87,8 @@ void ProcessRefreshWorker::fetch(int consumer,
             if (!proc.IOTotalsAvailable)
                 continue;
 
-            const auto readIt = this->m_prevIoReadBytes.constFind(proc.PID);
-            const auto writeIt = this->m_prevIoWriteBytes.constFind(proc.PID);
+            const auto readIt = this->m_prevIoReadBytes.constFind(proc.GetIdentity());
+            const auto writeIt = this->m_prevIoWriteBytes.constFind(proc.GetIdentity());
             if (readIt == this->m_prevIoReadBytes.cend() || writeIt == this->m_prevIoWriteBytes.cend())
                 continue;
             if (proc.IOReadBytes < readIt.value() || proc.IOWriteBytes < writeIt.value())
@@ -103,7 +103,7 @@ void ProcessRefreshWorker::fetch(int consumer,
     this->m_prevTicks.clear();
     this->m_prevTicks.reserve(fresh.size());
     for (const Process &proc : std::as_const(fresh))
-        this->m_prevTicks.insert(proc.PID, proc.CPUTicks);
+        this->m_prevTicks.insert(proc.GetIdentity(), proc.CPUTicks);
     this->m_prevCpuTotalTicks = totalJiffies;
 
     if (collectIOMetrics)
@@ -114,8 +114,8 @@ void ProcessRefreshWorker::fetch(int consumer,
         {
             if (!proc.IOTotalsAvailable)
                 continue;
-            this->m_prevIoReadBytes.insert(proc.PID, proc.IOReadBytes);
-            this->m_prevIoWriteBytes.insert(proc.PID, proc.IOWriteBytes);
+            this->m_prevIoReadBytes.insert(proc.GetIdentity(), proc.IOReadBytes);
+            this->m_prevIoWriteBytes.insert(proc.GetIdentity(), proc.IOWriteBytes);
         }
         if (!this->m_prevIoSampleTimer.isValid())
             this->m_prevIoSampleTimer.start();
@@ -163,7 +163,9 @@ ProcessRefreshService::ProcessRefreshService(QObject *parent)
 ProcessRefreshService::~ProcessRefreshService()
 {
     this->m_workerThread->quit();
-    this->m_workerThread->wait(1000);
+    // Reading /proc of a stuck process can block. Destroying a running thread would abort the application.
+    if (!this->m_workerThread->wait(1000))
+        this->m_workerThread->setParent(nullptr);
 }
 
 void ProcessRefreshService::RequestSnapshot(Consumer consumer, quint64 token, const Process::LoadOptions &options)

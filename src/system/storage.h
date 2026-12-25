@@ -35,6 +35,8 @@ class Storage
             QString        Name;          ///< base device name (e.g. sda, nvme0n1)
             QString        Model;         ///< best-effort model string
             QString        Type;          ///< HDD/SSD/Unknown
+            bool           Present { true };       ///< False after the disk was unplugged
+            bool           HasBaseline { false };  ///< Prev* counters are from the previous sample
             quint64        PrevReadSecs  { 0 };
             quint64        PrevWriteSecs { 0 };
             quint64        PrevIoMs      { 0 };
@@ -75,7 +77,7 @@ class Storage
         std::vector<std::unique_ptr<DiskInfo>> m_disks;
         DiskInfo            m_nullDisk;
         QElapsedTimer       m_diskTimer;
-        qint64              m_prevDiskSampleMs { 0 };
+        qint64              m_prevDiskSampleMs { -1 };
 };
 
 #endif // STORAGE_H

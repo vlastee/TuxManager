@@ -75,7 +75,7 @@ class Swap
         HistoryBuffer     m_swapInHistory { TUX_MANAGER_HISTORY_SIZE };
         HistoryBuffer     m_swapOutHistory { TUX_MANAGER_HISTORY_SIZE };
         QElapsedTimer     m_swapTimer;
-        qint64            m_prevSwapSampleMs { 0 };
+        qint64            m_prevSwapSampleMs { -1 };
 };
 
 #endif // SWAP_H

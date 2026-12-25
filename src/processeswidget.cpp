@@ -48,6 +48,7 @@
 #include <functional>
 #include <signal.h>
 #include <unistd.h>
+#include <utility>
 
 ProcessesWidget::ProcessesWidget(OS::ProcessRefreshService *processRefreshService, QWidget *parent)
     : QWidget(parent)
@@ -89,7 +90,21 @@ void ProcessesWidget::ClearSearchFilter()
 
 bool ProcessesWidget::SelectProcessByPid(pid_t pid)
 {
-    return this->m_treeViewMode ? this->selectProcessInTree(pid) : this->selectProcessInTable(pid);
+    const bool found = this->m_treeViewMode ? this->selectProcessInTree(pid) : this->selectProcessInTable(pid);
+    // The list may not be loaded yet or miss a new process, so look again after the next refresh.
+    this->m_pendingSelectPid = found ? 0 : pid;
+    return found;
+}
+
+void ProcessesWidget::selectPendingProcess()
+{
+    const pid_t pid = std::exchange(this->m_pendingSelectPid, 0);
+    if (pid <= 0)
+        return;
+    if (this->m_treeViewMode)
+        this->selectProcessInTree(pid);
+    else
+        this->selectProcessInTable(pid);
 }
 
 bool ProcessesWidget::selectProcessInTable(pid_t pid)
@@ -190,6 +205,7 @@ void ProcessesWidget::setupTable()
     this->m_proxy->setSourceModel(this->m_model);
     this->m_treeProxy->setSourceModel(this->m_treeModel);
     this->m_treeProxy->setSortRole(Qt::UserRole);
+    this->m_treeProxy->setSortCaseSensitivity(Qt::CaseInsensitive);
     this->m_treeProxy->setFilterRole(Qt::DisplayRole);
     this->m_treeProxy->setFilterCaseSensitivity(Qt::CaseInsensitive);
     this->m_treeProxy->setFilterKeyColumn(-1);
@@ -447,7 +463,8 @@ void ProcessesWidget::onTimerTick()
 
 void ProcessesWidget::startRefresh()
 {
-    if (CFG->RefreshPaused)
+    // Load the list once even when paused, there would be nothing to look at
+    if (CFG->RefreshPaused && !this->m_lastProcessSnapshot.isEmpty())
     {
         this->m_refreshPending = false;
         return;
@@ -550,6 +567,7 @@ void ProcessesWidget::onRefreshFinished(int consumer, quint64 token, const QList
             [this](const QModelIndex &sourceIndex) -> QModelIndex { return this->m_proxy->mapFromSource(sourceIndex); },
             [this](const QModelIndex &sourceKeyIndex) -> QVariant { return this->m_model->data(sourceKeyIndex, Qt::UserRole); },
             tableSnapshot);
+        this->selectPendingProcess();
     }
 
     // Update once after both models are ready, including thread-only changes.
@@ -1182,6 +1200,7 @@ void ProcessesWidget::restoreTreeStateDeferred(const QSet<pid_t> &expandedPids,
 
         if (QScrollBar *sb = this->m_treeView->verticalScrollBar())
             sb->setValue(treeScroll);
+        this->selectPendingProcess();
     });
 }
 

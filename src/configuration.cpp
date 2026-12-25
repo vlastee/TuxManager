@@ -150,7 +150,7 @@ void Configuration::Load()
     this->DataWindowAvailableIntervals = { 60, 120, 300, 900 };
 
     if (!this->RefreshRateAvailableIntervals.contains(this->RefreshRateMs))
-        this->RefreshRateMs = this->RefreshRateAvailableIntervals[0];
+        this->RefreshRateMs = 1000;
 
     if (!this->DataWindowAvailableIntervals.contains(this->PerfGraphWindowSec))
         this->PerfGraphWindowSec = this->DataWindowAvailableIntervals[0];

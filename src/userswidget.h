@@ -60,6 +60,7 @@ class UsersWidget : public QWidget
         bool             m_refreshInFlight { false };
         bool             m_refreshPending { false };
         quint64          m_refreshToken { 0 };
+        QList<OS::Process> m_lastProcesses;
         int              m_sortColumn { 1 };
         Qt::SortOrder    m_sortOrder { Qt::DescendingOrder };
 

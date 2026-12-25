@@ -84,6 +84,7 @@ class ProcessesWidget : public QWidget
         bool                      m_tableHeaderPersistenceEnabled { false };
         bool                      m_treeHeaderPersistenceEnabled { false };
         quint64                   m_refreshToken { 0 };
+        pid_t                     m_pendingSelectPid { 0 };
         QList<OS::Process>        m_lastProcessSnapshot;
         int                       m_totalTasks { 0 };
         qlonglong                 m_totalThreads { 0 };
@@ -100,6 +101,7 @@ class ProcessesWidget : public QWidget
         void syncAllProcessColumnVisibility();
         void updateIOMetricsEnabledState(bool triggerImmediateRefresh = true);
         bool anyIOMetricsColumnVisible() const;
+        void selectPendingProcess();
         bool selectProcessInTree(pid_t pid);
         bool selectProcessInTable(pid_t pid);
         QVariant tableSelectionKeyFromProxy(const QModelIndex &proxyKeyIndex) const;

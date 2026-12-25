@@ -19,8 +19,10 @@
 #include "servicehelper.h"
 #include "../logger.h"
 
+#include <cstring>
 #include <dlfcn.h>
 #include <QFileInfo>
+#include <QMutex>
 #include <QProcess>
 #include <QStandardPaths>
 
@@ -30,7 +32,12 @@ namespace
 {
     struct sd_bus;
     struct sd_bus_message;
-    struct sd_bus_error;
+    struct sd_bus_error
+    {
+        const char *name;
+        const char *message;
+        int _need_free;
+    };
 
     using FnSdBusOpenSystem = int (*)(sd_bus **);
     using FnSdBusUnref = sd_bus *(*)(sd_bus *);
@@ -41,6 +48,7 @@ namespace
     using FnSdBusMessageAppend = int (*)(sd_bus_message *, const char *, ...);
     using FnSdBusMessageSetAllowInteractiveAuthorization = int (*)(sd_bus_message *, int);
     using FnSdBusCall = int (*)(sd_bus *, sd_bus_message *, uint64_t, sd_bus_error *, sd_bus_message **);
+    using FnSdBusErrorFree = void (*)(sd_bus_error *);
     using FnSdBusMessageUnref = sd_bus_message *(*)(sd_bus_message *);
     using FnSdBusMessageEnterContainer = int (*)(sd_bus_message *, char, const char *);
     using FnSdBusMessageExitContainer = int (*)(sd_bus_message *);
@@ -54,13 +62,21 @@ namespace
     FnSdBusMessageAppend pSdBusMessageAppend = nullptr;
     FnSdBusMessageSetAllowInteractiveAuthorization pSdBusMessageSetAllowInteractiveAuthorization = nullptr;
     FnSdBusCall pSdBusCall = nullptr;
+    FnSdBusErrorFree pSdBusErrorFree = nullptr;
     FnSdBusMessageUnref pSdBusMessageUnref = nullptr;
+
+    // Leaves enough time to type a password, the default would be 25 seconds
+    constexpr uint64_t MANAGE_TIMEOUT_USEC = 5ULL * 60ULL * 1000ULL * 1000ULL;
+
+    // The list is read and units are managed on different threads
+    QMutex g_sdLibMutex;
     FnSdBusMessageEnterContainer pSdBusMessageEnterContainer = nullptr;
     FnSdBusMessageExitContainer pSdBusMessageExitContainer = nullptr;
     FnSdBusMessageRead pSdBusMessageRead = nullptr;
 
     bool ensureSdBusLoaded(QString *error)
     {
+        const QMutexLocker lock(&g_sdLibMutex);
         if (pSdBusOpenSystem && pSdBusCallMethod && pSdBusMessageRead)
             return true;
 
@@ -86,6 +102,7 @@ namespace
             reinterpret_cast<FnSdBusMessageSetAllowInteractiveAuthorization>(
                 ::dlsym(g_sdLib, "sd_bus_message_set_allow_interactive_authorization"));
         pSdBusCall = reinterpret_cast<FnSdBusCall>(::dlsym(g_sdLib, "sd_bus_call"));
+        pSdBusErrorFree = reinterpret_cast<FnSdBusErrorFree>(::dlsym(g_sdLib, "sd_bus_error_free"));
         pSdBusMessageUnref = reinterpret_cast<FnSdBusMessageUnref>(::dlsym(g_sdLib, "sd_bus_message_unref"));
         pSdBusMessageEnterContainer = reinterpret_cast<FnSdBusMessageEnterContainer>(::dlsym(g_sdLib, "sd_bus_message_enter_container"));
         pSdBusMessageExitContainer = reinterpret_cast<FnSdBusMessageExitContainer>(::dlsym(g_sdLib, "sd_bus_message_exit_container"));
@@ -285,13 +302,13 @@ bool ServiceHelper::ListServicesViaSystemdDbus(QList<ServiceRecord> &records, QS
             return false;
         }
 
-        const QString unitName = QString::fromLatin1(unit ? unit : "");
+        const QString unitName = QString::fromUtf8(unit ? unit : "");
         if (!unitName.endsWith(".service"))
             continue;
 
         ServiceRecord rec;
         rec.unit = unitName;
-        rec.description = QString::fromLatin1(description ? description : "");
+        rec.description = QString::fromUtf8(description ? description : "");
         rec.loadState = QString::fromLatin1(loadState ? loadState : "");
         rec.activeState = QString::fromLatin1(activeState ? activeState : "");
         rec.subState = QString::fromLatin1(subState ? subState : "");
@@ -347,6 +364,8 @@ bool ServiceHelper::ManageUnit(const QString &unit, UnitAction action, QString *
         if (openResult >= 0 && bus)
         {
             int callResult = -1;
+            bool callSent = false;
+            sd_bus_error callError { nullptr, nullptr, 0 };
             if (pSdBusMessageNewMethodCall && pSdBusMessageAppend && pSdBusMessageSetAllowInteractiveAuthorization && pSdBusCall)
             {
                 const QByteArray unitUtf8 = unit.toUtf8();
@@ -362,8 +381,9 @@ bool ServiceHelper::ManageUnit(const QString &unit, UnitAction action, QString *
                     const int authResult = (appendResult >= 0)
                                            ? pSdBusMessageSetAllowInteractiveAuthorization(message, 1)
                                            : appendResult;
-                    callResult = (authResult >= 0)
-                                 ? pSdBusCall(bus, message, 0, nullptr, &reply)
+                    callSent = (authResult >= 0);
+                    callResult = callSent
+                                 ? pSdBusCall(bus, message, MANAGE_TIMEOUT_USEC, &callError, &reply)
                                  : authResult;
                 } else
                 {
@@ -382,10 +402,24 @@ bool ServiceHelper::ManageUnit(const QString &unit, UnitAction action, QString *
                 pSdBusMessageUnref(reply);
             pSdBusUnref(bus);
 
+            const QString callMessage = callError.message ? QString::fromUtf8(callError.message)
+                                                          : QString::fromLocal8Bit(strerror(qAbs(callResult)));
+            if (pSdBusErrorFree)
+                pSdBusErrorFree(&callError);
+
             if (callResult >= 0)
             {
                 LOG_DEBUG(QString("Managed service %1 via sd-bus method %2").arg(unit, QString::fromLatin1(method)));
                 return true;
+            }
+
+            // systemd did answer. Trying again with systemctl would only ask for the password a second time.
+            if (callSent)
+            {
+                if (error)
+                    *error = callMessage;
+                LOG_DEBUG(QString("sd-bus method %1 for %2 failed: %3").arg(QString::fromLatin1(method), unit, callMessage));
+                return false;
             }
 
             if (error)

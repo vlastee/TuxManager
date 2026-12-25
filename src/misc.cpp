@@ -17,6 +17,7 @@
  */
 
 #include "misc.h"
+#include "configuration.h"
 #include "historybuffer.h"
 
 #include <array>
@@ -74,16 +75,17 @@ QString Misc::FormatBytesPerSecond(double bytesPerSec)
 
 QString Misc::FormatBitsPerSecond(double bytesPerSec)
 {
+    // Network speeds in bits are decimal, a 1 Gb/s link moves 1 000 000 000 bits per second
     const double v = (bytesPerSec < 0.0) ? 0.0 : (bytesPerSec * 8.0);
 
-    if (v >= 1024.0 * 1024.0 * 1024.0)
-        return QString::number(v / (1024.0 * 1024.0 * 1024.0), 'f', 2) + QObject::tr(" Gb/s");
+    if (v >= 1000.0 * 1000.0 * 1000.0)
+        return QString::number(v / (1000.0 * 1000.0 * 1000.0), 'f', 2) + QObject::tr(" Gb/s");
 
-    if (v >= 1024.0 * 1024.0)
-        return QString::number(v / (1024.0 * 1024.0), 'f', 1) + QObject::tr(" Mb/s");
+    if (v >= 1000.0 * 1000.0)
+        return QString::number(v / (1000.0 * 1000.0), 'f', 1) + QObject::tr(" Mb/s");
 
-    if (v >= 1024.0)
-        return QString::number(v / 1024.0, 'f', 0) + QObject::tr(" Kb/s");
+    if (v >= 1000.0)
+        return QString::number(v / 1000.0, 'f', 0) + QObject::tr(" Kb/s");
 
     return QString::number(v, 'f', 0) + QObject::tr(" b/s");
 }
@@ -168,38 +170,38 @@ QString Misc::FileNameFromSymlink(const QString &path)
     return QFileInfo(target).fileName();
 }
 
-void Misc::PushHistoryAndUpdateMax(HistoryBuffer &vec, double val, double &cachedMax, double minMax)
+void Misc::PushHistories(HistoryBuffer &first, double firstValue, HistoryBuffer &second, double secondValue, double &max, double minMax)
 {
-    double removed = 0.0;
-    bool removedWasCurrentMax = false;
-    if (vec.Size() >= vec.Capacity() && !vec.IsEmpty())
+    first.Push(firstValue);
+    second.Push(secondValue);
+
+    max = minMax;
+    const int visible = CFG->GetGraphSampleCount();
+    for (const HistoryBuffer *history : { &first, &second })
     {
-        removed = vec.Front();
-        removedWasCurrentMax = (removed >= cachedMax);
+        for (int i = qMax(0, history->Size() - visible); i < history->Size(); ++i)
+            max = qMax(max, history->At(i));
     }
+}
 
-    vec.Push(val);
-
-    if (vec.IsEmpty())
+QByteArray Misc::UnescapeKernelPath(const QByteArray &path)
+{
+    QByteArray out;
+    out.reserve(path.size());
+    for (int i = 0; i < path.size(); ++i)
     {
-        cachedMax = minMax;
-        return;
+        if (path.at(i) == '\\' && i + 3 < path.size())
+        {
+            bool ok = false;
+            const int value = path.mid(i + 1, 3).toInt(&ok, 8);
+            if (ok && value > 0 && value < 256)
+            {
+                out.append(static_cast<char>(value));
+                i += 3;
+                continue;
+            }
+        }
+        out.append(path.at(i));
     }
-
-    if (val >= cachedMax)
-    {
-        cachedMax = qMax(minMax, val);
-        return;
-    }
-
-    if (removedWasCurrentMax)
-    {
-        double recomputedMax = minMax;
-        for (int i = 0; i < vec.Size(); ++i)
-            recomputedMax = qMax(recomputedMax, vec.At(i));
-        cachedMax = recomputedMax;
-        return;
-    }
-
-    cachedMax = qMax(cachedMax, minMax);
+    return out;
 }

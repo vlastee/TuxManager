@@ -31,6 +31,7 @@
 #include <QMessageBox>
 
 #include <algorithm>
+#include <memory>
 
 void ServiceRefreshWorker::fetch(quint64 token)
 {
@@ -104,7 +105,9 @@ ServicesWidget::~ServicesWidget()
 {
     this->m_refreshTimer->stop();
     this->m_workerThread->quit();
-    this->m_workerThread->wait(1000);
+    // A stuck worker must not take the application down, destroying a running thread aborts it.
+    if (!this->m_workerThread->wait(1000))
+        this->m_workerThread->setParent(nullptr);
     delete this->ui;
 }
 
@@ -134,7 +137,8 @@ void ServicesWidget::onTimerTick()
 
 void ServicesWidget::startRefresh()
 {
-    if (CFG->RefreshPaused)
+    // Load the list once even when paused, there would be nothing to look at
+    if (CFG->RefreshPaused && this->m_loaded)
     {
         this->m_refreshPending = false;
         return;
@@ -164,6 +168,7 @@ void ServicesWidget::onRefreshFinished(quint64 token, bool systemdAvailable, con
         return;
 
     this->m_refreshInFlight = false;
+    this->m_loaded = true;
 
     if (!this->m_active)
         return;
@@ -350,14 +355,27 @@ void ServicesWidget::manageServiceUnit(const QString &unit, OS::ServiceHelper::U
     if (unit.isEmpty())
         return;
 
-    QString error;
-    if (!OS::ServiceHelper::ManageUnit(unit, action, &error))
+    // This can take long: systemd may ask for a password first, so don't block the window meanwhile.
+    struct Result
     {
-        QMessageBox::warning(this, tr("Service action failed"), tr("Failed to %1 service %2.\n\n%3").arg(actionLabel, unit, error));
-    }
+        bool ok { false };
+        QString error;
+    };
+    const auto result = std::make_shared<Result>();
+    QThread *thread = QThread::create([unit, action, result]()
+    {
+        result->ok = OS::ServiceHelper::ManageUnit(unit, action, &result->error);
+    });
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    connect(thread, &QThread::finished, this, [this, unit, actionLabel, result]()
+    {
+        if (!result->ok)
+            QMessageBox::warning(this, tr("Service action failed"), tr("Failed to %1 service %2.\n\n%3").arg(actionLabel, unit, result->error));
 
-    if (this->m_active && !CFG->RefreshPaused)
-        this->startRefresh();
+        if (this->m_active && !CFG->RefreshPaused)
+            this->startRefresh();
+    });
+    thread->start();
 }
 
 void ServicesWidget::showHeaderContextMenu(QHeaderView *header, int columnCount, const std::function<QString(int)> &titleForColumn, const QPoint &pos)
