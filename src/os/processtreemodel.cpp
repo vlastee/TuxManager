@@ -121,6 +121,8 @@ QVariant ProcessTreeModel::data(const QModelIndex &index, int role) const
             case ColPriority: return proc.Priority;
             case ColNice:     return proc.Nice;
             case ColCmdline:  return proc.CmdLine;
+            case ColGpu:      return proc.UsesGPU ? QString::number(proc.GPUPercent, 'f', 0) + " %" : QString();
+            case ColGpuMem:   return proc.UsesGPU ? Misc::FormatKiB(proc.GPUMemoryKb, proc.GPUMemoryKb >= 1024 * 1024 ? 1 : 0) : QString();
             default: break;
         }
     }
@@ -155,6 +157,8 @@ QVariant ProcessTreeModel::data(const QModelIndex &index, int role) const
             case ColThreads:  return proc.Threads;
             case ColPriority: return proc.Priority;
             case ColNice:     return proc.Nice;
+            case ColGpu:      return proc.UsesGPU ? proc.GPUPercent : -1.0;
+            case ColGpuMem:   return proc.UsesGPU ? static_cast<qlonglong>(proc.GPUMemoryKb) : static_cast<qlonglong>(-1);
             default:          return data(index, Qt::DisplayRole);
         }
     }
@@ -176,6 +180,8 @@ QVariant ProcessTreeModel::data(const QModelIndex &index, int role) const
             case ColThreads:
             case ColPriority:
             case ColNice:
+            case ColGpu:
+            case ColGpuMem:
                 return QVariant(Qt::AlignRight | Qt::AlignVCenter);
             default:
                 return QVariant(Qt::AlignLeft | Qt::AlignVCenter);
@@ -187,6 +193,9 @@ QVariant ProcessTreeModel::data(const QModelIndex &index, int role) const
 
 QVariant ProcessTreeModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
+    // The first click on a column sorts it highest first, the second click reverses it.
+    if (orientation == Qt::Horizontal && role == Qt::InitialSortOrderRole)
+        return static_cast<int>(Qt::DescendingOrder);
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole)
         return {};
     if (section < 0 || section >= ColCount)
@@ -265,6 +274,8 @@ QString ProcessTreeModel::columnHeader(Column col)
         case ColPriority: return tr("Priority");
         case ColNice:     return tr("Nice");
         case ColCmdline:  return tr("Command");
+        case ColGpu:      return tr("GPU %");
+        case ColGpuMem:   return tr("GPU MEM");
         default:          return {};
     }
 }

@@ -92,6 +92,9 @@ QVariant ServiceModel::data(const QModelIndex &index, int role) const
 
 QVariant ServiceModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
+    // The first click on a column sorts it highest first, the second click reverses it.
+    if (orientation == Qt::Horizontal && role == Qt::InitialSortOrderRole)
+        return static_cast<int>(Qt::DescendingOrder);
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole)
         return {};
     if (section < 0 || section >= ColCount)

@@ -53,6 +53,8 @@ namespace OS
                 ColPriority,
                 ColNice,
                 ColCmdline,
+                ColGpu,
+                ColGpuMem,
                 ColCount
             };
 

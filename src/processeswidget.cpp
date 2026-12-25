@@ -35,6 +35,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QStandardItemModel>
 #include <QSortFilterProxyModel>
 #include <QStandardPaths>
 #include <QStyle>
@@ -149,12 +150,40 @@ bool ProcessesWidget::selectProcessInTree(pid_t pid)
 
 // ── Private setup ─────────────────────────────────────────────────────────────
 
+namespace
+{
+    /// Applies a layout saved before the GPU columns existed. QHeaderView::restoreState() accepts a state with
+    /// fewer sections, but the state it saves afterwards cannot be restored, so copy the layout by hand.
+    void applyStockHeaderState(QHeaderView *header, const QByteArray &state)
+    {
+        QStandardItemModel stockModel(0, OS::ProcessModel::ColGpu);
+        QHeaderView stock(Qt::Horizontal);
+        stock.setModel(&stockModel);
+        if (!stock.restoreState(state))
+            return;
+
+        for (int visual = 0; visual < stock.count(); ++visual)
+        {
+            const int logical = stock.logicalIndex(visual);
+            header->moveSection(header->visualIndex(logical), visual);
+            if (stock.isSectionHidden(logical))
+            {
+                header->setSectionHidden(logical, true);
+                continue;
+            }
+            header->setSectionHidden(logical, false);
+            header->resizeSection(logical, stock.sectionSize(logical));
+        }
+    }
+}
+
 void ProcessesWidget::setupTable()
 {
     static constexpr int PROCESS_COLUMN_SCHEMA_VERSION = 2;
     const int savedProcessColumnSchemaVersion = CFG->ProcessColumnSchemaVersion;
     const bool resetProcessHeaderState = savedProcessColumnSchemaVersion < 1;
     const bool migrateProcessNameFirstLayout = savedProcessColumnSchemaVersion < 2;
+    const bool placeGpuColumns = !CFG->ProcessHeadersHaveGpu;
     if (resetProcessHeaderState && CFG->ProcessListSortColumn > OS::ProcessModel::ColMemVirt)
         CFG->ProcessListSortColumn += 3;
 
@@ -248,13 +277,24 @@ void ProcessesWidget::setupTable()
     hv->hideSection(OS::ProcessModel::ColIoWritesPerSec);
     if (!resetProcessHeaderState && !CFG->ProcessListHeaderState.isEmpty())
     {
-        hv->restoreState(CFG->ProcessListHeaderState);
+        if (placeGpuColumns)
+            applyStockHeaderState(hv, CFG->ProcessListHeaderState);
+        else
+            hv->restoreState(CFG->ProcessListHeaderState);
     }
     if (migrateProcessNameFirstLayout)
     {
         // Through 1.0.8, PID was the first column. Migrate it once so names and icons
         // lead both process views, then preserve any column order chosen by the user.
         hv->moveSection(hv->visualIndex(OS::ProcessModel::ColName), 0);
+    }
+    if (placeGpuColumns)
+    {
+        // First start with GPU columns: show GPU load and GPU memory right after resident memory.
+        hv->moveSection(hv->visualIndex(OS::ProcessModel::ColGpu), hv->visualIndex(OS::ProcessModel::ColMemRss) + 1);
+        hv->moveSection(hv->visualIndex(OS::ProcessModel::ColGpuMem), hv->visualIndex(OS::ProcessModel::ColGpu) + 1);
+        tv->setColumnWidth(OS::ProcessModel::ColGpu, 65);
+        tv->setColumnWidth(OS::ProcessModel::ColGpuMem, 85);
     }
     this->m_tableHeaderPersistenceEnabled = true;
 
@@ -317,14 +357,25 @@ void ProcessesWidget::setupTable()
     connect(this->m_treeView, &QTreeView::collapsed, this, [this]() { this->m_treeView->resizeColumnToContents(OS::ProcessTreeModel::ColName); });
     if (!resetProcessHeaderState && !CFG->ProcessTreeHeaderState.isEmpty())
     {
-        treeHeader->restoreState(CFG->ProcessTreeHeaderState);
+        if (placeGpuColumns)
+            applyStockHeaderState(treeHeader, CFG->ProcessTreeHeaderState);
+        else
+            treeHeader->restoreState(CFG->ProcessTreeHeaderState);
     }
     if (migrateProcessNameFirstLayout)
         treeHeader->moveSection(treeHeader->visualIndex(OS::ProcessTreeModel::ColName), 0);
+    if (placeGpuColumns)
+    {
+        // First start with GPU columns: show GPU load and GPU memory right after resident memory.
+        treeHeader->moveSection(treeHeader->visualIndex(OS::ProcessTreeModel::ColGpu), treeHeader->visualIndex(OS::ProcessTreeModel::ColMemRss) + 1);
+        treeHeader->moveSection(treeHeader->visualIndex(OS::ProcessTreeModel::ColGpuMem), treeHeader->visualIndex(OS::ProcessTreeModel::ColGpu) + 1);
+        this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColGpu, 65);
+        this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColGpuMem, 85);
+    }
     this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColPid, 65);
     this->syncAllProcessColumnVisibility();
     this->m_treeHeaderPersistenceEnabled = true;
-    if (savedProcessColumnSchemaVersion < PROCESS_COLUMN_SCHEMA_VERSION)
+    if (placeGpuColumns || savedProcessColumnSchemaVersion < PROCESS_COLUMN_SCHEMA_VERSION)
     {
         CFG->ProcessColumnSchemaVersion = PROCESS_COLUMN_SCHEMA_VERSION;
         this->saveTableHeaderState();

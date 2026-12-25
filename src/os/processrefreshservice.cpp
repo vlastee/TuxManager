@@ -59,7 +59,8 @@ void ProcessRefreshWorker::fetch(int consumer,
 
     if (periodJiffies > 0)
     {
-        const double periodPerCpu = static_cast<double>(periodJiffies) / this->m_numCpus;
+        // Share of the whole processor (all threads together = 100 %), like Windows Task Manager.
+        const double period = static_cast<double>(periodJiffies);
 
         for (Process &proc : fresh)
         {
@@ -67,8 +68,8 @@ void ProcessRefreshWorker::fetch(int consumer,
             if (it == this->m_prevTicks.cend() || proc.CPUTicks < it.value())
                 continue;
 
-            const double pct = static_cast<double>(proc.CPUTicks - it.value()) / periodPerCpu * 100.0;
-            proc.CPUPercent = qMin(pct, 100.0 * this->m_numCpus);
+            const double pct = static_cast<double>(proc.CPUTicks - it.value()) / period * 100.0;
+            proc.CPUPercent = qMin(pct, 100.0);
         }
     }
 
@@ -122,6 +123,9 @@ void ProcessRefreshWorker::fetch(int consumer,
     {
         this->flushIOMetrics();
     }
+
+    if (consumer == static_cast<int>(ProcessRefreshService::Consumer::Processes))
+        this->m_gpuSampler.Annotate(fresh);
 
     emit fetched(consumer, token, fresh, totals.Tasks, totals.Threads);
 }

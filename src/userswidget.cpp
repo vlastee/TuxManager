@@ -83,6 +83,9 @@ UsersWidget::UsersWidget(OS::ProcessRefreshService *processRefreshService, QWidg
 
     this->ui->treeWidget->setColumnCount(3);
     this->ui->treeWidget->setHeaderLabels({ tr("User / Process"), tr("CPU"), tr("Memory") });
+    // The first click on a column sorts it highest first, the second click reverses it.
+    for (int col = 0; col < 3; ++col)
+        this->ui->treeWidget->headerItem()->setData(col, Qt::InitialSortOrderRole, static_cast<int>(Qt::DescendingOrder));
     this->ui->treeWidget->setRootIsDecorated(true);
     this->ui->treeWidget->setAlternatingRowColors(true);
     this->ui->treeWidget->setAnimated(false);

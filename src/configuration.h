@@ -71,6 +71,7 @@ class Configuration : public QObject
         int  ProcessListSortOrder  { 1 };   ///< Qt::DescendingOrder
         int  ProcessColumnSchemaVersion { 0 }; ///< Version for persisted process header states.
         QByteArray ProcessListHeaderState;  ///< Saved via QHeaderView::saveState()
+        bool ProcessHeadersHaveGpu { false }; ///< Header states below already include the GPU columns.
         QByteArray ProcessTreeHeaderState;  ///< Saved via QHeaderView::saveState()
         QStringList TaskHistory;            ///< Most recently executed task commands.
         QString LastTaskDirectory;          ///< Last directory used in Run new task browse dialog.

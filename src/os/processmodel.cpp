@@ -64,6 +64,9 @@ namespace
                && lhs.IOTotalsAvailable == rhs.IOTotalsAvailable
                && lhs.IORatesAvailable == rhs.IORatesAvailable
                && lhs.IOPermissionDenied == rhs.IOPermissionDenied
+               && lhs.UsesGPU == rhs.UsesGPU
+               && lhs.GPUPercent == rhs.GPUPercent
+               && lhs.GPUMemoryKb == rhs.GPUMemoryKb
                && lhs.IconName == rhs.IconName;
     }
 }
@@ -140,6 +143,8 @@ QVariant ProcessModel::data(const QModelIndex &index, int role) const
             case ColPriority: return proc.Priority;
             case ColNice:     return proc.Nice;
             case ColCmdline:  return proc.CmdLine;
+            case ColGpu:      return proc.UsesGPU ? QString::number(proc.GPUPercent, 'f', 0) + " %" : QString();
+            case ColGpuMem:   return proc.UsesGPU ? Misc::FormatKiB(proc.GPUMemoryKb, proc.GPUMemoryKb >= 1024 * 1024 ? 1 : 0) : QString();
             default: break;
         }
     }
@@ -175,6 +180,8 @@ QVariant ProcessModel::data(const QModelIndex &index, int role) const
             case ColThreads:  return proc.Threads;
             case ColPriority: return proc.Priority;
             case ColNice:     return proc.Nice;
+            case ColGpu:      return proc.UsesGPU ? proc.GPUPercent : -1.0;
+            case ColGpuMem:   return proc.UsesGPU ? static_cast<qlonglong>(proc.GPUMemoryKb) : static_cast<qlonglong>(-1);
             default:          return this->data(index, Qt::DisplayRole);
         }
     }
@@ -197,6 +204,8 @@ QVariant ProcessModel::data(const QModelIndex &index, int role) const
             case ColThreads:
             case ColPriority:
             case ColNice:
+            case ColGpu:
+            case ColGpuMem:
                 return QVariant(Qt::AlignRight | Qt::AlignVCenter);
             default:
                 return QVariant(Qt::AlignLeft | Qt::AlignVCenter);
@@ -208,6 +217,9 @@ QVariant ProcessModel::data(const QModelIndex &index, int role) const
 
 QVariant ProcessModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
+    // The first click on a column sorts it highest first, the second click reverses it.
+    if (orientation == Qt::Horizontal && role == Qt::InitialSortOrderRole)
+        return static_cast<int>(Qt::DescendingOrder);
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole)
         return {};
     if (section < 0 || section >= ColCount)
@@ -330,11 +342,11 @@ QList<Process> ProcessModel::RefreshSnapshot()
     opts.EffectiveUID       = CFG->EUID;
     QList<Process> fresh = Process::LoadAll(opts);
 
-    // Calculate CPU% per process: (delta process ticks) / (period per CPU) * 100
+    // Calculate CPU% per process: (delta process ticks) / (period of all CPUs) * 100
     if (periodJiffies > 0)
     {
-        const double periodPerCpu =
-            static_cast<double>(periodJiffies) / this->m_numCpus;
+        // Share of the whole processor (all threads together = 100 %), like Windows Task Manager.
+        const double period = static_cast<double>(periodJiffies);
 
         for (Process &proc : fresh)
         {
@@ -343,9 +355,8 @@ QList<Process> ProcessModel::RefreshSnapshot()
                 const quint64 prevTicks = this->m_prevTicks.value(proc.PID);
                 if (proc.CPUTicks >= prevTicks)
                 {
-                    const double pct = static_cast<double>(proc.CPUTicks - prevTicks) / periodPerCpu * 100.0;
-                    // Cap at 100 % × num_cpus (matches htop's MINIMUM() clamp)
-                    proc.CPUPercent = qMin(pct, 100.0 * this->m_numCpus);
+                    const double pct = static_cast<double>(proc.CPUTicks - prevTicks) / period * 100.0;
+                    proc.CPUPercent = qMin(pct, 100.0);
                 }
             }
         }
@@ -442,6 +453,8 @@ QString ProcessModel::columnHeader(Column col)
         case ColPriority: return tr("Priority");
         case ColNice:     return tr("Nice");
         case ColCmdline:  return tr("Command");
+        case ColGpu:      return tr("GPU %");
+        case ColGpuMem:   return tr("GPU MEM");
         default:          return {};
     }
 }

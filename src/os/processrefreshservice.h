@@ -20,6 +20,7 @@
 #define OS_PROCESSREFRESHSERVICE_H
 
 #include "process.h"
+#include "processgpusampler.h"
 
 #include <QElapsedTimer>
 #include <QHash>
@@ -52,6 +53,7 @@ namespace OS
             void fetched(int consumer, quint64 token, const QList<Process> &processes, int totalTasks, qlonglong totalThreads);
 
         private:
+            ProcessGpuSampler m_gpuSampler;
             QHash<pid_t, quint64> m_prevTicks;
             QHash<pid_t, quint64> m_prevIoReadBytes;
             QHash<pid_t, quint64> m_prevIoWriteBytes;
