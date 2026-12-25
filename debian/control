@@ -1,7 +1,7 @@
 Source: tux-manager
 Section: utils
 Priority: optional
-Maintainer: Petr Bena <petr@bena.rocks>
+Maintainer: vlastee <3082373+vlastee@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 12),
  pkg-config,
  qt6-base-dev | qtbase5-dev,

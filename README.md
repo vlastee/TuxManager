@@ -1,14 +1,34 @@
-# Tux Manager
+# Tux Manager (fork with per-process GPU usage)
 
 A Linux Task Manager alternative built with Qt6, inspired by the Windows Task Manager but designed to go further - providing deep visibility into system processes, performance metrics, users, and services.
+
+This is a fork of [benapetr/TuxManager](https://github.com/benapetr/TuxManager) by Petr Bena, who wrote the application. It adds a few things on top of the original:
+
+| Change | Details |
+| --- | --- |
+| **GPU % and GPU MEM columns** | See which process uses the graphics card, in both the process table and the process tree. Click a column to sort by it. |
+| **CPU % of the whole processor** | All threads together are 100 %, like in Windows Task Manager. On a 24-thread CPU, a process that keeps one thread busy shows about 4 %, where the original shows 100 %. |
+| **Highest first** | The first click on a column header sorts descending, the second click reverses it. |
+
+![Processes with GPU columns](screenshots/process.png)
+
+### Notes on the GPU columns
+
+* They need an NVIDIA card with the proprietary driver (`libnvidia-ml.so.1`). On other systems the columns stay empty; AMD and Intel GPUs still work on the Performance tab.
+* An empty cell means that the process does not use the NVIDIA card.
+* With more than one NVIDIA card, GPU MEM is the sum of all cards and GPU % is the busiest one.
+* Values refresh together with the rest of the table. The driver samples the load about once per second, so very short spikes may not show up.
+* To hide or show columns, right-click any column header.
 
 [Open full-size screenshots](screenshots/screenshots.md)
 
 ## Screenshots (Dark Theme)
 
-| CPU | Memory | GPU |
-| --- | --- | --- |
-| <img src="screenshots/cpu.png" alt="CPU view" width="280"> | <img src="screenshots/readme.png" alt="Memory view" width="280"> | <img src="screenshots/gpu.png" alt="GPU view" width="280"> |
+| Process tree | CPU |
+| --- | --- |
+| <img src="screenshots/process_tree.png" alt="Process tree view" width="420"> | <img src="screenshots/cpu.png" alt="CPU view" width="420"> |
+| Memory | GPU |
+| <img src="screenshots/readme.png" alt="Memory view" width="420"> | <img src="screenshots/gpu.png" alt="GPU view" width="420"> |
 
 ## Screenshots (Light Theme)
 
@@ -24,28 +44,25 @@ A Linux Task Manager alternative built with Qt6, inspired by the Windows Task Ma
 
 ## Installing
 
-### Debian / Ubuntu / Fedora / EL derivatives (Rocky/Alma/OL)
-Use prebuilt packages that can be downloaded from [releases](https://github.com/benapetr/TuxManager/releases)
-
-### Arch Linux
-Install from the official repositories:
+### Ubuntu 26.04
+Download the `.deb` file from the [releases of this fork](https://github.com/vlastee/TuxManager/releases), then install it from the folder you saved it in:
 ```bash
-sudo pacman -S tuxmanager
+sudo apt install ./tux-manager_*_amd64.deb
 ```
-
-### Nixpkgs
-The package is available as `tux-manager` in the unstable channels and will be available in the `nixos-26.11` stable channel and later.
+It replaces the original `tux-manager` package if that is installed.
 
 ### Nix flake
 Add the following to your `flake.nix`:
 ```nix
-inputs.tuxManager.url = "github:benapetr/TuxManager/";
+inputs.tuxManager.url = "github:vlastee/TuxManager/";
 inputs.tuxManager.inputs.nixpkgs.follows = "nixpkgs"; # optional, deduplicates dependencies
 ```
 You can then access the package at: `inputs.tuxManager.packages.${pkgs.stdenv.hostPlatform.system}.default`
 
 ### Others
-You can use an AppImage that can be downloaded from [releases](https://github.com/benapetr/TuxManager/releases) or just [build it](#building) yourself.
+[Build it](#building) yourself. The scripts in [packaging](packaging/README.md) can create packages for Debian, Fedora, Arch, AppImage and Flatpak.
+
+The packages in the Arch and Nixpkgs repositories, and the [upstream releases](https://github.com/benapetr/TuxManager/releases), are the original version without the changes listed above.
 
 ## Building
 
@@ -87,4 +104,4 @@ The requested locale may need to be generated or installed on the host system.
 
 ## License
 
-GPL-3.0-or-later
+GPL-3.0-or-later. Tux Manager is Copyright (C) 2026 Petr Bena; the changes in this fork are released under the same license.

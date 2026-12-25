@@ -1,5 +1,11 @@
 
-# Dark Theme (Debian 13 / KDE)
+# Dark Theme (Ubuntu 26.04 / KDE)
+
+## Processes View
+![Processes view](process.png)
+
+## Process Tree View
+![Process tree view](process_tree.png)
 
 ## CPU View
 ![CPU view](cpu.png)

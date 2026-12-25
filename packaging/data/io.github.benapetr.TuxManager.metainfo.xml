@@ -22,19 +22,20 @@
   </categories>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/benapetr/TuxManager/refs/heads/master/screenshots/ubuntu/process.png</image>
+      <image>https://raw.githubusercontent.com/vlastee/TuxManager/refs/heads/master/screenshots/ubuntu/process.png</image>
       <caption>Processes view</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/benapetr/TuxManager/refs/heads/master/screenshots/ubuntu/cpu.png</image>
+      <image>https://raw.githubusercontent.com/vlastee/TuxManager/refs/heads/master/screenshots/ubuntu/cpu.png</image>
       <caption>CPU view</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/benapetr/TuxManager/refs/heads/master/screenshots/ubuntu/mem.png</image>
+      <image>https://raw.githubusercontent.com/vlastee/TuxManager/refs/heads/master/screenshots/ubuntu/mem.png</image>
       <caption>Memory view</caption>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.1.0.gpu1" date="2026-12-24"/>
     <release version="1.1.0" date="2026-11-14"/>
     <release version="1.0.5" date="2026-04-22"/>
     <release version="1.0.4" date="2026-04-13"/>

@@ -1,4 +1,13 @@
-# Next
+# 1.1.0.gpu1
+Release of the [vlastee/TuxManager](https://github.com/vlastee/TuxManager) fork, based on upstream master after 1.1.0.
+
+Changes in this fork:
+  * Processes: added GPU % and GPU MEM columns to the table and tree (NVIDIA, through NVML)
+    * The column layout is stored separately, so the layout saved by an upstream build is kept
+  * Processes and Users: CPU % is now a share of the whole processor (0 - 100 %) instead of a single thread
+  * Processes, Users and Services: the first click on a column header sorts highest first
+
+Upstream changes since 1.1.0:
   * Perf -> CPU: process and thread counts are now shown right after launch instead of 0
   * Perf -> Disk: show average response time
   * Perf -> Disk: fixed formatted size and system disk detection on LVM, LUKS and dm-raid volumes

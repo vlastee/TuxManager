@@ -1,3 +1,12 @@
+tux-manager (1.1.0.gpu1) unstable; urgency=medium
+
+  * Add per-process GPU load and GPU memory columns for NVIDIA cards
+  * Show process CPU usage as a share of the whole processor
+  * Sort columns highest first on the first click
+  * Include upstream changes made after 1.1.0
+
+ -- vlastee <3082373+vlastee@users.noreply.github.com>  Thu, 24 Dec 2026 20:00:00 -0500
+
 tux-manager (1.1.0) unstable; urgency=medium
 
   * Add application icons and improve process names, layout and filtering
