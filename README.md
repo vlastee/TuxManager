@@ -1,4 +1,4 @@
-# Tux Manager (fork with per-process GPU usage)
+# Tux Manager (fork with per-process GPU and network usage)
 
 A Linux Task Manager alternative built with Qt6, inspired by the Windows Task Manager but designed to go further - providing deep visibility into system processes, performance metrics, users, and services.
 
@@ -12,7 +12,9 @@ This is a fork of [benapetr/TuxManager](https://github.com/benapetr/TuxManager) 
 | **CPU % of the whole processor** | All threads together are 100 %, like in Windows Task Manager. On a 24-thread CPU, a process that keeps one thread busy shows about 4 %, where the original shows 100 %. |
 | **Highest first** | The first click on a column header sorts descending, the second click reverses it. |
 
-![Processes with GPU columns](screenshots/process.png)
+![Processes with GPU and network columns](screenshots/process.png)
+
+![Full command of a process](screenshots/command.png)
 
 ### Notes on the GPU columns
 

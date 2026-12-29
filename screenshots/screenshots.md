@@ -7,6 +7,9 @@
 ## Process Tree View
 ![Process tree view](process_tree.png)
 
+## Full Command
+![Full command of a process](command.png)
+
 ## CPU View
 ![CPU view](cpu.png)
 
