@@ -7,6 +7,8 @@ This is a fork of [benapetr/TuxManager](https://github.com/benapetr/TuxManager) 
 | Change | Details |
 | --- | --- |
 | **GPU % and GPU MEM columns** | See which process uses the graphics card (NVIDIA, AMD or Intel), in both the process table and the process tree. Click a column to sort by it. |
+| **Download and Upload columns** | See which process uses the network, in both views. |
+| **Full command** | Double-click the Command column, or right-click a process and choose *Show full command...*, to read and copy the whole command. |
 | **CPU % of the whole processor** | All threads together are 100 %, like in Windows Task Manager. On a 24-thread CPU, a process that keeps one thread busy shows about 4 %, where the original shows 100 %. |
 | **Highest first** | The first click on a column header sorts descending, the second click reverses it. |
 
@@ -26,6 +28,13 @@ This is a fork of [benapetr/TuxManager](https://github.com/benapetr/TuxManager) 
 * AMD was tested on integrated graphics (Ryzen 9 9900X) next to an NVIDIA card. Intel and setups with several cards were only tested with simulated driver data, not on real hardware.
 * Values refresh together with the rest of the table. The NVIDIA driver samples the load about once per second, so very short spikes may not show up.
 * To hide or show columns, right-click any column header.
+
+### Notes on the network columns
+
+* Only TCP connections are counted, because Linux has no per-connection counters for UDP. Traffic over QUIC / HTTP3 (some video sites in browsers), most games and voice calls is missing.
+* You see your own processes, and those of all users when run as root. An empty cell means that no TCP connection to another computer was found.
+* Connections within your own computer are not counted. Those to other devices on your local network are.
+* Very short connections that open and close between two refreshes can be missed.
 
 [Open full-size screenshots](screenshots/screenshots.md)
 

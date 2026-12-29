@@ -55,6 +55,8 @@ namespace OS
                 ColCmdline,
                 ColGpu,
                 ColGpuMem,
+                ColNetDown,
+                ColNetUp,
                 ColCount
             };
 

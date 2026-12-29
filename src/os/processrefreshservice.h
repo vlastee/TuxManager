@@ -21,6 +21,7 @@
 
 #include "process.h"
 #include "processgpusampler.h"
+#include "processnetsampler.h"
 
 #include <QElapsedTimer>
 #include <QHash>
@@ -54,6 +55,7 @@ namespace OS
 
         private:
             ProcessGpuSampler m_gpuSampler;
+            ProcessNetSampler m_netSampler;
             QHash<Process::Identity, quint64> m_prevTicks;
             QHash<Process::Identity, quint64> m_prevIoReadBytes;
             QHash<Process::Identity, quint64> m_prevIoWriteBytes;

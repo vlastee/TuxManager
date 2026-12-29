@@ -27,11 +27,15 @@
 
 #include <QAction>
 #include <QClipboard>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
 #include <QScrollBar>
@@ -167,11 +171,11 @@ bool ProcessesWidget::selectProcessInTree(pid_t pid)
 
 namespace
 {
-    /// Applies a layout saved before the GPU columns existed. QHeaderView::restoreState() accepts a state with
+    /// Applies a layout saved when there were only columnCount columns. QHeaderView::restoreState() accepts a state with
     /// fewer sections, but the state it saves afterwards cannot be restored, so copy the layout by hand.
-    void applyStockHeaderState(QHeaderView *header, const QByteArray &state)
+    void applyOlderHeaderState(QHeaderView *header, const QByteArray &state, int columnCount)
     {
-        QStandardItemModel stockModel(0, OS::ProcessModel::ColGpu);
+        QStandardItemModel stockModel(0, columnCount);
         QHeaderView stock(Qt::Horizontal);
         stock.setModel(&stockModel);
         if (!stock.restoreState(state))
@@ -199,6 +203,8 @@ void ProcessesWidget::setupTable()
     const bool resetProcessHeaderState = savedProcessColumnSchemaVersion < 1;
     const bool migrateProcessNameFirstLayout = savedProcessColumnSchemaVersion < 2;
     const bool placeGpuColumns = !CFG->ProcessHeadersHaveGpu;
+    const bool placeNetColumns = !CFG->ProcessHeadersHaveNet;
+    const int savedColumnCount = placeGpuColumns ? OS::ProcessModel::ColGpu : OS::ProcessModel::ColNetDown;
     if (resetProcessHeaderState && CFG->ProcessListSortColumn > OS::ProcessModel::ColMemVirt)
         CFG->ProcessListSortColumn += 3;
 
@@ -261,6 +267,11 @@ void ProcessesWidget::setupTable()
     tv->setContextMenuPolicy(Qt::CustomContextMenu);
 
     connect(tv, &QTableView::customContextMenuRequested, this, &ProcessesWidget::onTableContextMenu);
+    connect(tv, &QTableView::doubleClicked, this, [this](const QModelIndex &index)
+    {
+        if (index.column() == OS::ProcessModel::ColCmdline)
+            this->showFullCommand();
+    });
 
     // Reasonable default column widths
     tv->setColumnWidth(OS::ProcessModel::ColPid,      60);
@@ -293,8 +304,8 @@ void ProcessesWidget::setupTable()
     hv->hideSection(OS::ProcessModel::ColIoWritesPerSec);
     if (!resetProcessHeaderState && !CFG->ProcessListHeaderState.isEmpty())
     {
-        if (placeGpuColumns)
-            applyStockHeaderState(hv, CFG->ProcessListHeaderState);
+        if (placeNetColumns)
+            applyOlderHeaderState(hv, CFG->ProcessListHeaderState, savedColumnCount);
         else
             hv->restoreState(CFG->ProcessListHeaderState);
     }
@@ -311,6 +322,14 @@ void ProcessesWidget::setupTable()
         hv->moveSection(hv->visualIndex(OS::ProcessModel::ColGpuMem), hv->visualIndex(OS::ProcessModel::ColGpu) + 1);
         tv->setColumnWidth(OS::ProcessModel::ColGpu, 65);
         tv->setColumnWidth(OS::ProcessModel::ColGpuMem, 85);
+    }
+    if (placeNetColumns)
+    {
+        // First start with network columns: show them right after GPU memory.
+        hv->moveSection(hv->visualIndex(OS::ProcessModel::ColNetDown), hv->visualIndex(OS::ProcessModel::ColGpuMem) + 1);
+        hv->moveSection(hv->visualIndex(OS::ProcessModel::ColNetUp), hv->visualIndex(OS::ProcessModel::ColNetDown) + 1);
+        tv->setColumnWidth(OS::ProcessModel::ColNetDown, 90);
+        tv->setColumnWidth(OS::ProcessModel::ColNetUp, 90);
     }
     this->m_tableHeaderPersistenceEnabled = true;
 
@@ -374,8 +393,8 @@ void ProcessesWidget::setupTable()
     connect(this->m_treeView, &QTreeView::collapsed, this, [this]() { this->m_treeView->resizeColumnToContents(OS::ProcessTreeModel::ColName); });
     if (!resetProcessHeaderState && !CFG->ProcessTreeHeaderState.isEmpty())
     {
-        if (placeGpuColumns)
-            applyStockHeaderState(treeHeader, CFG->ProcessTreeHeaderState);
+        if (placeNetColumns)
+            applyOlderHeaderState(treeHeader, CFG->ProcessTreeHeaderState, savedColumnCount);
         else
             treeHeader->restoreState(CFG->ProcessTreeHeaderState);
     }
@@ -389,15 +408,35 @@ void ProcessesWidget::setupTable()
         this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColGpu, 65);
         this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColGpuMem, 85);
     }
+    if (placeNetColumns)
+    {
+        // First start with network columns: show them right after GPU memory.
+        treeHeader->moveSection(treeHeader->visualIndex(OS::ProcessTreeModel::ColNetDown), treeHeader->visualIndex(OS::ProcessTreeModel::ColGpuMem) + 1);
+        treeHeader->moveSection(treeHeader->visualIndex(OS::ProcessTreeModel::ColNetUp), treeHeader->visualIndex(OS::ProcessTreeModel::ColNetDown) + 1);
+        this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColNetDown, 90);
+        this->m_treeView->setColumnWidth(OS::ProcessTreeModel::ColNetUp, 90);
+    }
     this->syncAllProcessColumnVisibility();
     this->m_treeHeaderPersistenceEnabled = true;
-    if (placeGpuColumns || savedProcessColumnSchemaVersion < PROCESS_COLUMN_SCHEMA_VERSION)
+    if (placeNetColumns || savedProcessColumnSchemaVersion < PROCESS_COLUMN_SCHEMA_VERSION)
     {
         CFG->ProcessColumnSchemaVersion = PROCESS_COLUMN_SCHEMA_VERSION;
         this->saveTableHeaderState();
         this->saveTreeHeaderState();
     }
     connect(this->m_treeView, &QTreeView::customContextMenuRequested, this, &ProcessesWidget::onTreeContextMenu);
+    // A double click opens the command in its column, and opens or closes the branch in the other ones
+    this->m_treeView->setExpandsOnDoubleClick(false);
+    connect(this->m_treeView, &QTreeView::doubleClicked, this, [this](const QModelIndex &index)
+    {
+        if (index.column() == OS::ProcessTreeModel::ColCmdline)
+        {
+            this->showFullCommand();
+            return;
+        }
+        const QModelIndex branch = index.siblingAtColumn(0);
+        this->m_treeView->setExpanded(branch, !this->m_treeView->isExpanded(branch));
+    });
 
     // Del keyboard shortcut to terminate process
     QAction *terminate_action = new QAction(tr("Terminate  (SIGTERM)"), this);
@@ -689,6 +728,35 @@ void ProcessesWidget::updateIOMetricsEnabledState(bool triggerImmediateRefresh)
         this->startRefresh();
 }
 
+void ProcessesWidget::showFullCommand()
+{
+    const QList<OS::Process> selected = this->selectedProcesses();
+    if (selected.size() != 1)
+        return;
+    const OS::Process &proc = selected.first();
+
+    QDialog *dialog = new QDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tr("Command of %1 (PID %2)").arg(proc.Name).arg(proc.PID));
+
+    QPlainTextEdit *text = new QPlainTextEdit(proc.CmdLine, dialog);
+    text->setReadOnly(true);
+    text->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    text->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+
+    QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
+    QPushButton *copyButton = buttons->addButton(tr("Copy"), QDialogButtonBox::ActionRole);
+    connect(copyButton, &QPushButton::clicked, dialog, [command = proc.CmdLine]() { QGuiApplication::clipboard()->setText(command); });
+    connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
+
+    QVBoxLayout *layout = new QVBoxLayout(dialog);
+    layout->addWidget(text);
+    layout->addWidget(buttons);
+    dialog->resize(700, 300);
+    dialog->show();
+}
+
 void ProcessesWidget::onTableContextMenu(const QPoint &pos)
 {
     // Pause refresh during context menu so we don't loose the selection
@@ -733,6 +801,10 @@ void ProcessesWidget::onTableContextMenu(const QPoint &pos)
     QAction *copyPidAct = copyMenu->addAction(copyPIDLabel);
     copyPidAct->setEnabled(hasSelection);
     connect(copyPidAct, &QAction::triggered, this, &ProcessesWidget::copySelectedPidsToClipboard);
+
+    QAction *commandAct = menu.addAction(tr("Show full command..."));
+    commandAct->setEnabled(pids.size() == 1);
+    connect(commandAct, &QAction::triggered, this, &ProcessesWidget::showFullCommand);
 
     menu.addSeparator();
 
@@ -859,6 +931,11 @@ void ProcessesWidget::onTreeContextMenu(const QPoint &pos)
 
     const QList<pid_t> pids = this->selectedPids();
     const bool hasSelection = !pids.isEmpty();
+    menu.addSeparator();
+    QAction *commandAct = menu.addAction(tr("Show full command..."));
+    commandAct->setEnabled(pids.size() == 1);
+    connect(commandAct, &QAction::triggered, this, &ProcessesWidget::showFullCommand);
+
     menu.addSeparator();
     QAction *termAction = menu.addAction(tr("Terminate  (SIGTERM)"));
     termAction->setEnabled(hasSelection);

@@ -57,6 +57,8 @@ namespace OS
                 ColCmdline,
                 ColGpu,
                 ColGpuMem,
+                ColNetDown,
+                ColNetUp,
                 ColCount           ///< Sentinel — always last
             };
 

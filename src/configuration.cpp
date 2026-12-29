@@ -104,6 +104,16 @@ void Configuration::Load()
         this->ProcessListSortColumn  = s.value("ProcessesGpu/SortColumn", this->ProcessListSortColumn).toInt();
         this->ProcessListSortOrder   = s.value("ProcessesGpu/SortOrder", this->ProcessListSortOrder).toInt();
     }
+    // Builds with network columns have their own layout for the same reason
+    if (s.contains("ProcessesNet/TableHeaderState"))
+    {
+        this->ProcessHeadersHaveGpu  = true;
+        this->ProcessHeadersHaveNet  = true;
+        this->ProcessListHeaderState = s.value("ProcessesNet/TableHeaderState").toByteArray();
+        this->ProcessTreeHeaderState = s.value("ProcessesNet/TreeHeaderState").toByteArray();
+        this->ProcessListSortColumn  = s.value("ProcessesNet/SortColumn", this->ProcessListSortColumn).toInt();
+        this->ProcessListSortOrder   = s.value("ProcessesNet/SortOrder", this->ProcessListSortOrder).toInt();
+    }
     this->TaskHistory            = s.value("Processes/TaskHistory",         this->TaskHistory).toStringList();
     this->LastTaskDirectory      = s.value("Processes/LastTaskDirectory",   this->LastTaskDirectory).toString();
     while (this->TaskHistory.size() > TUX_MANAGER_TASK_HISTORY)
@@ -187,11 +197,11 @@ void Configuration::Save()
     s.setValue("Processes/ShowOtherUsersProcs", this->ShowOtherUsersProcs);
     s.setValue("Processes/ShowIcons",           this->ShowProcessIcons);
     s.setValue("Processes/TreeView",            this->ProcessTreeView);
-    s.setValue("ProcessesGpu/SortColumn",          this->ProcessListSortColumn);
-    s.setValue("ProcessesGpu/SortOrder",           this->ProcessListSortOrder);
+    s.setValue("ProcessesNet/SortColumn",          this->ProcessListSortColumn);
+    s.setValue("ProcessesNet/SortOrder",           this->ProcessListSortOrder);
     s.setValue("Processes/ColumnSchemaVersion", this->ProcessColumnSchemaVersion);
-    s.setValue("ProcessesGpu/TableHeaderState",    this->ProcessListHeaderState);
-    s.setValue("ProcessesGpu/TreeHeaderState",     this->ProcessTreeHeaderState);
+    s.setValue("ProcessesNet/TableHeaderState",    this->ProcessListHeaderState);
+    s.setValue("ProcessesNet/TreeHeaderState",     this->ProcessTreeHeaderState);
     s.setValue("Processes/TaskHistory",         this->TaskHistory);
     s.setValue("Processes/LastTaskDirectory",   this->LastTaskDirectory);
 

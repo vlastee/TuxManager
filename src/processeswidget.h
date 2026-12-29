@@ -105,6 +105,7 @@ class ProcessesWidget : public QWidget
         bool selectProcessInTree(pid_t pid);
         bool selectProcessInTable(pid_t pid);
         QVariant tableSelectionKeyFromProxy(const QModelIndex &proxyKeyIndex) const;
+        void showFullCommand();
         void copyRowSelectionToClipboard();
         void copyCellSelectionToClipboard();
         void copySelectedPidsToClipboard();

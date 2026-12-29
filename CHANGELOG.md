@@ -1,3 +1,7 @@
+# 1.1.0.gpu4
+  * Processes: new Download and Upload columns show the network traffic of every process, in the table and in the tree (TCP only)
+  * Processes: the full command of a process can be opened as text, with a double click on the Command column or from the context menu
+
 # 1.1.0.gpu3
   * The window can be made smaller again: every page of the Performance tab now scrolls when it doesn't fit
   * Processes: searching in the tree view now opens the branches with matches, and restores the tree afterwards

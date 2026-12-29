@@ -123,6 +123,8 @@ QVariant ProcessTreeModel::data(const QModelIndex &index, int role) const
             case ColCmdline:  return proc.CmdLine;
             case ColGpu:      return proc.UsesGPU ? QString::number(proc.GPUPercent, 'f', 0) + " %" : QString();
             case ColGpuMem:   return proc.UsesGPU ? Misc::FormatKiB(proc.GPUMemoryKb, proc.GPUMemoryKb >= 1024 * 1024 ? 1 : 0) : QString();
+            case ColNetDown:  return proc.UsesNetwork ? Misc::FormatBytesPerSecond(proc.NetDownBps) : QString();
+            case ColNetUp:    return proc.UsesNetwork ? Misc::FormatBytesPerSecond(proc.NetUpBps) : QString();
             default: break;
         }
     }
@@ -159,6 +161,8 @@ QVariant ProcessTreeModel::data(const QModelIndex &index, int role) const
             case ColNice:     return proc.Nice;
             case ColGpu:      return proc.UsesGPU ? proc.GPUPercent : -1.0;
             case ColGpuMem:   return proc.UsesGPU ? static_cast<qlonglong>(proc.GPUMemoryKb) : static_cast<qlonglong>(-1);
+            case ColNetDown:  return proc.UsesNetwork ? proc.NetDownBps : -1.0;
+            case ColNetUp:    return proc.UsesNetwork ? proc.NetUpBps : -1.0;
             default:          return data(index, Qt::DisplayRole);
         }
     }
@@ -182,6 +186,8 @@ QVariant ProcessTreeModel::data(const QModelIndex &index, int role) const
             case ColNice:
             case ColGpu:
             case ColGpuMem:
+            case ColNetDown:
+            case ColNetUp:
                 return QVariant(Qt::AlignRight | Qt::AlignVCenter);
             default:
                 return QVariant(Qt::AlignLeft | Qt::AlignVCenter);
@@ -276,6 +282,8 @@ QString ProcessTreeModel::columnHeader(Column col)
         case ColCmdline:  return tr("Command");
         case ColGpu:      return tr("GPU %");
         case ColGpuMem:   return tr("GPU MEM");
+        case ColNetDown:  return tr("Download");
+        case ColNetUp:    return tr("Upload");
         default:          return {};
     }
 }

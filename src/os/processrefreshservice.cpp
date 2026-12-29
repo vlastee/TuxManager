@@ -125,7 +125,10 @@ void ProcessRefreshWorker::fetch(int consumer,
     }
 
     if (consumer == static_cast<int>(ProcessRefreshService::Consumer::Processes))
+    {
         this->m_gpuSampler.Annotate(fresh);
+        this->m_netSampler.Annotate(fresh);
+    }
 
     emit fetched(consumer, token, fresh, totals.Tasks, totals.Threads);
 }

@@ -22,7 +22,7 @@
 
         packages.default = pkgs.stdenv.mkDerivation {
             pname = "tux-manager";
-            version = "1.1.0.gpu3";
+            version = "1.1.0.gpu4";
             src = ./.;
             
             nativeBuildInputs = with pkgs.kdePackages; [ qmake qttools wrapQtAppsHook ];
