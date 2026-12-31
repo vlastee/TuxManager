@@ -84,6 +84,8 @@ ServicesWidget::ServicesWidget(QWidget *parent)
     this->ui->tableView->setColumnWidth(1, 90);
     this->ui->tableView->setColumnWidth(2, 90);
     this->ui->tableView->setColumnWidth(3, 100);
+    this->ui->tableView->setColumnWidth(OS::ServiceModel::ColUser, 110);
+    hv->moveSection(hv->visualIndex(OS::ServiceModel::ColUser), 1);
     this->ui->tableView->setSortingEnabled(true);
     this->ui->tableView->sortByColumn(0, Qt::AscendingOrder);
     if (!CFG->ServicesHeaderState.isEmpty())
@@ -201,7 +203,7 @@ void ServicesWidget::onRefreshFinished(quint64 token, bool systemdAvailable, con
                 const QModelIndex srcIdx = this->m_proxy->mapToSource(proxyKeyIndex);
                 if (!srcIdx.isValid())
                     return {};
-                return this->m_model->data(srcIdx, Qt::UserRole);
+                return this->m_model->data(srcIdx, OS::ServiceModel::KeyRole);
             });
 
         this->ui->unavailableLabel->setVisible(false);
@@ -215,7 +217,7 @@ void ServicesWidget::onRefreshFinished(quint64 token, bool systemdAvailable, con
             this->m_model->rowCount(),
             [this](int row) -> QModelIndex { return this->m_model->index(row, OS::ServiceModel::ColService); },
             [this](const QModelIndex &sourceIndex) -> QModelIndex { return this->m_proxy->mapFromSource(sourceIndex); },
-            [this](const QModelIndex &sourceKeyIndex) -> QVariant { return this->m_model->data(sourceKeyIndex, Qt::UserRole); },
+            [this](const QModelIndex &sourceKeyIndex) -> QVariant { return this->m_model->data(sourceKeyIndex, OS::ServiceModel::KeyRole); },
             snapshot);
     }
 
@@ -252,6 +254,7 @@ void ServicesWidget::onTableContextMenu(const QPoint &pos)
     const bool hasRowTarget = hasTargetCell || hasSelectedRows;
     const QModelIndex sourceTargetIndex = this->sourceIndexFromProxy(targetIndex);
     const QString targetUnit = this->serviceUnitFromSourceIndex(sourceTargetIndex);
+    const bool userScope = this->m_model->data(sourceTargetIndex, OS::ServiceModel::UserScopeRole).toBool();
     const bool hasSingleTargetService = !targetUnit.isEmpty() && !multipleRowsSelected;
 
     QMenu menu(this);
@@ -282,44 +285,44 @@ void ServicesWidget::onTableContextMenu(const QPoint &pos)
 
     QAction *startAct = menu.addAction(tr("Start"));
     startAct->setEnabled(hasSingleTargetService);
-    connect(startAct, &QAction::triggered, this, [this, targetUnit]()
+    connect(startAct, &QAction::triggered, this, [this, targetUnit, userScope]()
     {
-        this->manageServiceUnit(targetUnit, OS::ServiceHelper::UnitAction::Start, tr("start"));
+        this->manageServiceUnit(targetUnit, userScope, OS::ServiceHelper::UnitAction::Start, tr("start"));
     });
 
     QAction *stopAct = menu.addAction(tr("Stop"));
     stopAct->setEnabled(hasSingleTargetService);
-    connect(stopAct, &QAction::triggered, this, [this, targetUnit]()
+    connect(stopAct, &QAction::triggered, this, [this, targetUnit, userScope]()
     {
-        this->manageServiceUnit(targetUnit, OS::ServiceHelper::UnitAction::Stop, tr("stop"));
+        this->manageServiceUnit(targetUnit, userScope, OS::ServiceHelper::UnitAction::Stop, tr("stop"));
     });
 
     QAction *restartAct = menu.addAction(tr("Restart"));
     restartAct->setEnabled(hasSingleTargetService);
-    connect(restartAct, &QAction::triggered, this, [this, targetUnit]()
+    connect(restartAct, &QAction::triggered, this, [this, targetUnit, userScope]()
     {
-        this->manageServiceUnit(targetUnit, OS::ServiceHelper::UnitAction::Restart, tr("restart"));
+        this->manageServiceUnit(targetUnit, userScope, OS::ServiceHelper::UnitAction::Restart, tr("restart"));
     });
 
     QAction *reloadAct = menu.addAction(tr("Reload"));
     reloadAct->setEnabled(hasSingleTargetService);
-    connect(reloadAct, &QAction::triggered, this, [this, targetUnit]()
+    connect(reloadAct, &QAction::triggered, this, [this, targetUnit, userScope]()
     {
-        this->manageServiceUnit(targetUnit, OS::ServiceHelper::UnitAction::Reload, tr("reload"));
+        this->manageServiceUnit(targetUnit, userScope, OS::ServiceHelper::UnitAction::Reload, tr("reload"));
     });
 
     QAction *tryRestartAct = menu.addAction(tr("Try Restart"));
     tryRestartAct->setEnabled(hasSingleTargetService);
-    connect(tryRestartAct, &QAction::triggered, this, [this, targetUnit]()
+    connect(tryRestartAct, &QAction::triggered, this, [this, targetUnit, userScope]()
     {
-        this->manageServiceUnit(targetUnit, OS::ServiceHelper::UnitAction::TryRestart, tr("try restart"));
+        this->manageServiceUnit(targetUnit, userScope, OS::ServiceHelper::UnitAction::TryRestart, tr("try restart"));
     });
 
     QAction *reloadOrRestartAct = menu.addAction(tr("Reload Or Restart"));
     reloadOrRestartAct->setEnabled(hasSingleTargetService);
-    connect(reloadOrRestartAct, &QAction::triggered, this, [this, targetUnit]()
+    connect(reloadOrRestartAct, &QAction::triggered, this, [this, targetUnit, userScope]()
     {
-        this->manageServiceUnit(targetUnit, OS::ServiceHelper::UnitAction::ReloadOrRestart, tr("reload or restart"));
+        this->manageServiceUnit(targetUnit, userScope, OS::ServiceHelper::UnitAction::ReloadOrRestart, tr("reload or restart"));
     });
 
     menu.addSeparator();
@@ -350,7 +353,7 @@ QString ServicesWidget::serviceUnitFromSourceIndex(const QModelIndex &sourceInde
     return this->m_model->data(unitIndex, Qt::UserRole).toString();
 }
 
-void ServicesWidget::manageServiceUnit(const QString &unit, OS::ServiceHelper::UnitAction action, const QString &actionLabel)
+void ServicesWidget::manageServiceUnit(const QString &unit, bool userScope, OS::ServiceHelper::UnitAction action, const QString &actionLabel)
 {
     if (unit.isEmpty())
         return;
@@ -362,9 +365,9 @@ void ServicesWidget::manageServiceUnit(const QString &unit, OS::ServiceHelper::U
         QString error;
     };
     const auto result = std::make_shared<Result>();
-    QThread *thread = QThread::create([unit, action, result]()
+    QThread *thread = QThread::create([unit, action, userScope, result]()
     {
-        result->ok = OS::ServiceHelper::ManageUnit(unit, action, &result->error);
+        result->ok = OS::ServiceHelper::ManageUnit(unit, action, userScope, &result->error);
     });
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     connect(thread, &QThread::finished, this, [this, unit, actionLabel, result]()

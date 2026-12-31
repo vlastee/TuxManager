@@ -120,7 +120,7 @@ void Configuration::Load()
         this->TaskHistory.removeLast();
 
     // Services
-    this->ServicesHeaderState    = s.value("Services/HeaderState",          this->ServicesHeaderState).toByteArray();
+    this->ServicesHeaderState    = s.value("Services/HeaderStateUser",          this->ServicesHeaderState).toByteArray();
 
     // Performance / GPU selectors
     const QVariantList gpuSel = s.value("Performance/GpuEngineSelectorIndices").toList();
@@ -206,7 +206,7 @@ void Configuration::Save()
     s.setValue("Processes/LastTaskDirectory",   this->LastTaskDirectory);
 
     // Services
-    s.setValue("Services/HeaderState",          this->ServicesHeaderState);
+    s.setValue("Services/HeaderStateUser",          this->ServicesHeaderState);
 
     QVariantList gpuSel;
     gpuSel.reserve(this->GpuEngineSelectorIndices.size());

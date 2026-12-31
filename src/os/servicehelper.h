@@ -48,6 +48,7 @@ namespace OS
                 QString loadState;
                 QString activeState;
                 QString subState;
+                QString user;
             };
 
             static bool IsSystemdAvailable(QString *reason = nullptr);
@@ -57,9 +58,11 @@ namespace OS
                                      int              &exitCode,
                                      int               timeoutMs = 8000);
             static bool ListServicesViaSystemdDbus(QList<ServiceRecord> &records,
+                                                   bool                  userScope,
                                                    QString              *error = nullptr);
             static bool ManageUnit(const QString &unit,
                                    UnitAction     action,
+                                   bool           userScope,
                                    QString       *error = nullptr);
 
         private:

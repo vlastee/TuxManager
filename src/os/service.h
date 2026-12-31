@@ -33,6 +33,11 @@ namespace OS
             QString ActiveState;  ///< active/inactive/failed/...
             QString SubState;     ///< running/exited/dead/...
             QString Description;
+            QString User;         ///< Account the service runs as, empty when unknown
+            bool    UserScope { false };  ///< Run by the service manager of the current user, not of the system
+
+            /// The system and the user can both have a service of the same name.
+            QString Key() const { return (this->UserScope ? "user:" : "system:") + this->Unit; }
 
             static QList<Service> LoadAll(QString *error = nullptr);
     };

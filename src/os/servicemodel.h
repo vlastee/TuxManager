@@ -30,6 +30,10 @@ namespace OS
         Q_OBJECT
 
         public:
+            /// Identifies a service, the name alone can exist twice
+            static constexpr int KeyRole = Qt::UserRole + 1;
+            static constexpr int UserScopeRole = Qt::UserRole + 2;
+
             enum Column
             {
                 ColService = 0,
@@ -37,6 +41,7 @@ namespace OS
                 ColActive,
                 ColSubState,
                 ColDescription,
+                ColUser,
                 ColCount
             };
 

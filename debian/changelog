@@ -1,3 +1,10 @@
+tux-manager (1.1.0.gpu5) unstable; urgency=medium
+
+  * List the services of the current user next to the system services
+  * Add a User column to the list of services
+
+ -- vlastee <3082373+vlastee@users.noreply.github.com>  Wed, 30 Dec 2026 12:00:00 +0000
+
 tux-manager (1.1.0.gpu4) unstable; urgency=medium
 
   * Add Download and Upload columns with the network traffic of every process

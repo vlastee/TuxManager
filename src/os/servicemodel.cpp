@@ -70,9 +70,15 @@ QVariant ServiceModel::data(const QModelIndex &index, int role) const
             case ColActive:      return s.ActiveState;
             case ColSubState:    return s.SubState;
             case ColDescription: return s.Description;
+            case ColUser:        return s.User;
             default:             return {};
         }
     }
+
+    if (role == KeyRole)
+        return s.Key();
+    if (role == UserScopeRole)
+        return s.UserScope;
 
     if (role == Qt::UserRole)
     {
@@ -83,6 +89,7 @@ QVariant ServiceModel::data(const QModelIndex &index, int role) const
             case ColActive:      return s.ActiveState;
             case ColSubState:    return s.SubState;
             case ColDescription: return s.Description;
+            case ColUser:        return s.User;
             default:             return {};
         }
     }
@@ -107,6 +114,7 @@ QVariant ServiceModel::headerData(int section, Qt::Orientation orientation, int 
         case ColActive:      return tr("Active");
         case ColSubState:    return tr("SubState");
         case ColDescription: return tr("Description");
+        case ColUser:        return tr("User");
         default:             return {};
     }
 }

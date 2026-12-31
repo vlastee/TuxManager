@@ -1,3 +1,7 @@
+# 1.1.0.gpu5
+  * Services: the services of the current user (systemctl --user) are now listed too, and can be started and stopped
+  * Services: new User column with the account every service runs as
+
 # 1.1.0.gpu4
   * Processes: new Download and Upload columns show the network traffic of every process, in the table and in the tree (TCP only)
   * Processes: the full command of a process can be opened as text, with a double click on the Command column or from the context menu

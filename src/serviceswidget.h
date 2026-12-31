@@ -87,7 +87,7 @@ class ServicesWidget : public QWidget
         void startRefresh();
         QModelIndex sourceIndexFromProxy(const QModelIndex &proxyIndex) const;
         QString serviceUnitFromSourceIndex(const QModelIndex &sourceIndex) const;
-        void manageServiceUnit(const QString &unit, OS::ServiceHelper::UnitAction action, const QString &actionLabel);
+        void manageServiceUnit(const QString &unit, bool userScope, OS::ServiceHelper::UnitAction action, const QString &actionLabel);
         void showHeaderContextMenu(QHeaderView *header, int columnCount, const std::function<QString(int)> &titleForColumn, const QPoint &pos);
         void saveHeaderState() const;
 };

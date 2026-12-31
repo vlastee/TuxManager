@@ -23,6 +23,74 @@
 
 using namespace OS;
 
+namespace
+{
+    bool loadScope(bool userScope, QList<Service> &out, QString *error)
+    {
+        QList<ServiceHelper::ServiceRecord> rows;
+        if (ServiceHelper::ListServicesViaSystemdDbus(rows, userScope, error))
+        {
+            out.reserve(out.size() + rows.size());
+            for (const auto &r : rows)
+            {
+                Service s;
+                s.Unit = r.unit;
+                s.Description = r.description;
+                s.LoadState = r.loadState;
+                s.ActiveState = r.activeState;
+                s.SubState = r.subState;
+                s.User = r.user;
+                s.UserScope = userScope;
+                out.append(s);
+            }
+            return true;
+        }
+
+        // Fallback for environments where sd-bus API isn't available but systemctl
+        // is. This still keeps the app functional on more minimal installs.
+        QString stdoutText;
+        QString stderrText;
+        int exitCode = -1;
+        QStringList args {
+            "list-units",
+            "--type=service",
+            "--all",
+            "--no-pager",
+            "--no-legend",
+            "--plain"
+        };
+        if (userScope)
+            args.prepend("--user");
+        if (!ServiceHelper::RunSystemctl(args, stdoutText, stderrText, exitCode, kSystemctlQueryTimeoutMs) || exitCode != 0)
+        {
+            if (error)
+                *error = stderrText.isEmpty()
+                         ? QObject::tr("Unable to query services via sd-bus or systemctl")
+                         : stderrText;
+            return false;
+        }
+
+        static const QRegularExpression lineRe("^(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s*(.*)$");
+        const QStringList lines = stdoutText.split('\n', Qt::SkipEmptyParts);
+        for (const QString &rawLine : lines)
+        {
+            const QRegularExpressionMatch m = lineRe.match(rawLine.trimmed());
+            if (!m.hasMatch())
+                continue;
+
+            Service s;
+            s.Unit        = m.captured(1);
+            s.LoadState   = m.captured(2);
+            s.ActiveState = m.captured(3);
+            s.SubState    = m.captured(4);
+            s.Description = m.captured(5).trimmed();
+            s.UserScope   = userScope;
+            out.append(s);
+        }
+        return true;
+    }
+} // namespace
+
 QList<Service> Service::LoadAll(QString *error)
 {
     QList<Service> out;
@@ -35,67 +103,12 @@ QList<Service> Service::LoadAll(QString *error)
         return out;
     }
 
-    QList<ServiceHelper::ServiceRecord> rows;
-    if (ServiceHelper::ListServicesViaSystemdDbus(rows, error))
-    {
-        out.reserve(rows.size());
-        for (const auto &r : rows)
-        {
-            Service s;
-            s.Unit = r.unit;
-            s.Description = r.description;
-            s.LoadState = r.loadState;
-            s.ActiveState = r.activeState;
-            s.SubState = r.subState;
-            out.append(s);
-        }
-        if (error)
-            error->clear();
+    if (!loadScope(false, out, error))
         return out;
-    }
 
-    // Fallback for environments where sd-bus API isn't available but systemctl
-    // is. This still keeps the app functional on more minimal installs.
-    QString stdoutText;
-    QString stderrText;
-    int exitCode = -1;
-    const QStringList args {
-        "list-units",
-        "--type=service",
-        "--all",
-        "--no-pager",
-        "--no-legend",
-        "--plain"
-    };
-    if (!ServiceHelper::RunSystemctl(args, stdoutText, stderrText, exitCode, kSystemctlQueryTimeoutMs) || exitCode != 0)
-    {
-        if (error)
-            *error = stderrText.isEmpty()
-                     ? QObject::tr("Unable to query services via sd-bus or systemctl")
-                     : stderrText;
-        return out;
-    }
-
-    const QRegularExpression lineRe("^(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s*(.*)$");
-    const QStringList lines = stdoutText.split('\n', Qt::SkipEmptyParts);
-    for (const QString &rawLine : lines)
-    {
-        const QString line = rawLine.trimmed();
-        if (line.isEmpty())
-            continue;
-
-        const QRegularExpressionMatch m = lineRe.match(line);
-        if (!m.hasMatch())
-            continue;
-
-        Service s;
-        s.Unit        = m.captured(1);
-        s.LoadState   = m.captured(2);
-        s.ActiveState = m.captured(3);
-        s.SubState    = m.captured(4);
-        s.Description = m.captured(5).trimmed();
-        out.append(s);
-    }
+    // There is no user service manager in some sessions, for example under sudo. That is not an error.
+    if (!qEnvironmentVariableIsEmpty("XDG_RUNTIME_DIR"))
+        loadScope(true, out, nullptr);
 
     if (error)
         error->clear();

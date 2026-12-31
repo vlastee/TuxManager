@@ -9,6 +9,7 @@ This is a fork of [benapetr/TuxManager](https://github.com/benapetr/TuxManager) 
 | **GPU % and GPU MEM columns** | See which process uses the graphics card (NVIDIA, AMD or Intel), in both the process table and the process tree. Click a column to sort by it. |
 | **Download and Upload columns** | See which process uses the network, in both views. |
 | **Full command** | Double-click the Command column, or right-click a process and choose *Show full command...*, to read and copy the whole command. |
+| **Your own services** | The Services tab also lists the services of your user (`systemctl --user`), and a User column shows the account every service runs as. |
 | **CPU % of the whole processor** | All threads together are 100 %, like in Windows Task Manager. On a 24-thread CPU, a process that keeps one thread busy shows about 4 %, where the original shows 100 %. |
 | **Highest first** | The first click on a column header sorts descending, the second click reverses it. |
 

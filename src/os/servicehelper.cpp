@@ -19,12 +19,16 @@
 #include "servicehelper.h"
 #include "../logger.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
 #include <QFileInfo>
+#include <QHash>
 #include <QMutex>
 #include <QProcess>
 #include <QStandardPaths>
+#include <pwd.h>
+#include <unistd.h>
 
 using namespace OS;
 
@@ -54,7 +58,12 @@ namespace
     using FnSdBusMessageExitContainer = int (*)(sd_bus_message *);
     using FnSdBusMessageRead = int (*)(sd_bus_message *, const char *, ...);
 
+    using FnSdBusGetPropertyString = int (*)(sd_bus *, const char *, const char *, const char *,
+                                             const char *, sd_bus_error *, char **);
+
     void *g_sdLib = nullptr;
+    FnSdBusOpenSystem pSdBusOpenUser = nullptr;
+    FnSdBusGetPropertyString pSdBusGetPropertyString = nullptr;
     FnSdBusOpenSystem pSdBusOpenSystem = nullptr;
     FnSdBusUnref pSdBusUnref = nullptr;
     FnSdBusCallMethod pSdBusCallMethod = nullptr;
@@ -94,6 +103,8 @@ namespace
         }
 
         pSdBusOpenSystem = reinterpret_cast<FnSdBusOpenSystem>(::dlsym(g_sdLib, "sd_bus_open_system"));
+        pSdBusOpenUser = reinterpret_cast<FnSdBusOpenSystem>(::dlsym(g_sdLib, "sd_bus_open_user"));
+        pSdBusGetPropertyString = reinterpret_cast<FnSdBusGetPropertyString>(::dlsym(g_sdLib, "sd_bus_get_property_string"));
         pSdBusUnref = reinterpret_cast<FnSdBusUnref>(::dlsym(g_sdLib, "sd_bus_unref"));
         pSdBusCallMethod = reinterpret_cast<FnSdBusCallMethod>(::dlsym(g_sdLib, "sd_bus_call_method"));
         pSdBusMessageNewMethodCall = reinterpret_cast<FnSdBusMessageNewMethodCall>(::dlsym(g_sdLib, "sd_bus_message_new_method_call"));
@@ -118,6 +129,53 @@ namespace
         if (error)
             error->clear();
         return true;
+    }
+
+    int openBus(bool userScope, sd_bus **bus)
+    {
+        if (userScope)
+            return pSdBusOpenUser ? pSdBusOpenUser(bus) : -ENOSYS;
+        return pSdBusOpenSystem(bus);
+    }
+
+    QString currentUserName()
+    {
+        const struct passwd *pw = ::getpwuid(::getuid());
+        return pw ? QString::fromLocal8Bit(pw->pw_name) : QString::number(::getuid());
+    }
+
+    // The account a system service runs as. This takes one call per service, so it is only read again
+    // when the state of the service changes.
+    QString systemServiceUser(sd_bus *bus, const QString &unit, const QString &state, const char *objectPath)
+    {
+        struct Entry
+        {
+            QString state;
+            QString user;
+        };
+        static QMutex mutex;
+        static QHash<QString, Entry> cache;
+
+        const QMutexLocker lock(&mutex);
+        const auto it = cache.constFind(unit);
+        if (it != cache.constEnd() && it->state == state)
+            return it->user;
+
+        if (!pSdBusGetPropertyString || !objectPath)
+            return {};
+
+        char *value = nullptr;
+        const int r = pSdBusGetPropertyString(bus, "org.freedesktop.systemd1", objectPath,
+                                              "org.freedesktop.systemd1.Service", "User", nullptr, &value);
+        if (r < 0)
+            return {};
+        QString user = QString::fromUtf8(value ? value : "");
+        ::free(value);
+        // systemd runs a service without a configured user as root
+        if (user.isEmpty())
+            user = "root";
+        cache.insert(unit, { state, user });
+        return user;
     }
 
     const char *managerMethodForAction(ServiceHelper::UnitAction action)
@@ -210,7 +268,7 @@ bool ServiceHelper::RunSystemctl(const QStringList &args,
     return p.exitStatus() == QProcess::NormalExit;
 }
 
-bool ServiceHelper::ListServicesViaSystemdDbus(QList<ServiceRecord> &records, QString *error)
+bool ServiceHelper::ListServicesViaSystemdDbus(QList<ServiceRecord> &records, bool userScope, QString *error)
 {
     records.clear();
 
@@ -225,11 +283,13 @@ bool ServiceHelper::ListServicesViaSystemdDbus(QList<ServiceRecord> &records, QS
     sd_bus *bus = nullptr;
     sd_bus_message *reply = nullptr;
 
-    int r = pSdBusOpenSystem(&bus);
+    const QString ownUser = userScope ? currentUserName() : QString();
+
+    int r = openBus(userScope, &bus);
     if (r < 0 || !bus)
     {
         if (error)
-            *error = QObject::tr("sd-bus open system failed (%1)").arg(r);
+            *error = QObject::tr("sd-bus open failed (%1)").arg(r);
         return false;
     }
 
@@ -261,6 +321,7 @@ bool ServiceHelper::ListServicesViaSystemdDbus(QList<ServiceRecord> &records, QS
         return false;
     }
 
+    QList<QPair<int, QByteArray>> pending;
     while ((r = pSdBusMessageEnterContainer(reply, 'r', "ssssssouso")) > 0)
     {
         const char *unit = nullptr;
@@ -287,7 +348,6 @@ bool ServiceHelper::ListServicesViaSystemdDbus(QList<ServiceRecord> &records, QS
                                          &jobPath);
         const int er = pSdBusMessageExitContainer(reply); // row
         Q_UNUSED(following);
-        Q_UNUSED(objectPath);
         Q_UNUSED(jobId);
         Q_UNUSED(jobType);
         Q_UNUSED(jobPath);
@@ -312,11 +372,24 @@ bool ServiceHelper::ListServicesViaSystemdDbus(QList<ServiceRecord> &records, QS
         rec.loadState = QString::fromLatin1(loadState ? loadState : "");
         rec.activeState = QString::fromLatin1(activeState ? activeState : "");
         rec.subState = QString::fromLatin1(subState ? subState : "");
+        if (userScope)
+            rec.user = ownUser;
+        else if (rec.loadState == "loaded")
+            pending.append({ static_cast<int>(records.size()), QByteArray(objectPath ? objectPath : "") });
         records.append(rec);
     }
 
     pSdBusMessageExitContainer(reply); // array
     pSdBusMessageUnref(reply);
+
+    if (r >= 0)
+    {
+        for (const auto &p : pending)
+        {
+            ServiceRecord &rec = records[p.first];
+            rec.user = systemServiceUser(bus, rec.unit, rec.activeState + '/' + rec.subState, p.second.constData());
+        }
+    }
     pSdBusUnref(bus);
 
     if (r < 0)
@@ -331,7 +404,7 @@ bool ServiceHelper::ListServicesViaSystemdDbus(QList<ServiceRecord> &records, QS
     return true;
 }
 
-bool ServiceHelper::ManageUnit(const QString &unit, UnitAction action, QString *error)
+bool ServiceHelper::ManageUnit(const QString &unit, UnitAction action, bool userScope, QString *error)
 {
     if (error)
         error->clear();
@@ -360,7 +433,7 @@ bool ServiceHelper::ManageUnit(const QString &unit, UnitAction action, QString *
         sd_bus *bus = nullptr;
         sd_bus_message *message = nullptr;
         sd_bus_message *reply = nullptr;
-        const int openResult = pSdBusOpenSystem(&bus);
+        const int openResult = openBus(userScope, &bus);
         if (openResult >= 0 && bus)
         {
             int callResult = -1;
@@ -427,7 +500,7 @@ bool ServiceHelper::ManageUnit(const QString &unit, UnitAction action, QString *
             LOG_DEBUG(QString("sd-bus management for %1 failed, falling back to systemctl: %2").arg(unit, error ? *error : QString()));
         } else if (error)
         {
-            *error = QObject::tr("sd-bus open system failed (%1)").arg(openResult);
+            *error = QObject::tr("sd-bus open failed (%1)").arg(openResult);
             LOG_DEBUG(QString("sd-bus open for managing %1 failed, falling back to systemctl: %2").arg(unit, *error));
         }
     } else
@@ -439,7 +512,9 @@ bool ServiceHelper::ManageUnit(const QString &unit, UnitAction action, QString *
     QString stderrText;
     int exitCode = -1;
     const QString verb = systemctlVerbForAction(action);
-    const QStringList args { verb, unit, "--no-pager" };
+    QStringList args { verb, unit, "--no-pager" };
+    if (userScope)
+        args.prepend("--user");
     LOG_DEBUG(QString("Managing service %1 via systemctl fallback: %2").arg(unit, args.join(' ')));
     if (!RunSystemctl(args, stdoutText, stderrText, exitCode, kSystemctlManageTimeoutMs) || exitCode != 0)
     {
